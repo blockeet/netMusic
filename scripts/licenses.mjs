@@ -33,6 +33,8 @@ const outFile = join(
 );
 const workDir = join(repoRoot, 'tmp', 'licenses-scan');
 const skipAndroid = process.argv.includes('--skip-android');
+// netMusic 自身许可全文随包内置，应用内可离线阅读（不依赖网络或工作流）
+const appLicenseText = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
 
 const overrides = JSON.parse(
     readFileSync(join(scriptDir, 'licenseOverrides.json'), 'utf8'),
@@ -315,6 +317,9 @@ export interface ThirdPartyLicense {
 export const licenseTexts: readonly string[] = [
 ${bodiesSource}
 ];
+
+/** netMusic 自身许可全文（仓库根 LICENSE），随包内置以便离线阅读 */
+export const appLicenseText = ${JSON.stringify(appLicenseText)};
 
 /** 随本应用分发的第三方组件许可清单，按来源与名称排序 */
 export const thirdPartyLicenses: readonly ThirdPartyLicense[] = [

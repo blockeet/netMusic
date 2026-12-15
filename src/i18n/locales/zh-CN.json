@@ -282,7 +282,7 @@
         "fontSize": "字号",
         "lockedHint": "已锁定，可在悬浮歌词设置中解锁",
         "a11y": {
-            "openApp": "打开 MusicFree",
+            "openApp": "打开 netMusic",
             "close": "关闭悬浮歌词",
             "lock": "锁定歌词卡",
             "settings": "悬浮歌词设置",
@@ -298,7 +298,7 @@
         "title": "需要悬浮窗权限",
         "message": "悬浮歌词需显示在其他应用上层，请在系统设置中授予悬浮窗权限。",
         "confirm": "去设置",
-        "backgroundHint": "需要悬浮窗权限，请打开 MusicFree 后重试",
+        "backgroundHint": "需要悬浮窗权限，请打开 netMusic 后重试",
         "openSettingsFailed": "无法打开系统设置，请手动前往「显示在其他应用上层」授予权限"
     },
     "equalizerPanel": {
@@ -1220,10 +1220,15 @@
         }
     },
     "redistributionTermsPanel": {
-        "title": "二次开发约定",
+        "title": "MusicFree 使用约定",
+        "upstreamNote": "以下为上游 MusicFree 作者的使用约定，原文保留。netMusic 由 blockeet 独立维护，并非 MusicFree 官方发行版。",
         "a11y": {
             "linkHint": "将在其他应用中打开"
         }
+    },
+
+    "appLicensePanel": {
+        "title": "GNU Affero 通用公共许可证 v3"
     },
     "thirdPartyLicensesPanel": {
         "title": "第三方开源许可",
@@ -1242,39 +1247,46 @@
     },
     "about": {
         "versionCopied": "已复制版本信息",
+        "developmentBuild": "开发版本",
         "section": {
-            "author": "作者",
-            "feedback": "反馈",
-            "channels": "官方渠道",
-            "terms": "开源与条款"
+            "maintainer": "维护者",
+            "source": "开源与来源"
         },
-        "author": {
-            "name": "猫头猫",
-            "developerWords": "开发者的话"
+        "maintainer": {
+            "label": "维护者",
+            "name": "blockeet",
+            "project": "项目仓库",
+            "issue": "提交问题",
+            "releases": "发行页"
         },
-        "channel": {
-            "officialAccount": "公众号",
-            "officialAccountName": "一只猫头猫",
-            "bilibili": "B 站",
-            "xiaohongshu": "小红书"
+        "upstream": {
+            "baseline": "上游基线",
+            "baselineValue": "MusicFree v1.0.1 · 7c3c0bf",
+            "author": "上游作者",
+            "authorValue": "猫头猫（maotoumao）及 MusicFree 贡献者",
+            "repository": "上游项目"
         },
-        "issue": "提交问题",
-        "issueChannel": "GitHub Issue",
+        "source": {
+            "current": "当前版本对应源码"
+        },
         "update": {
-            "check": "检查更新",
-            "upToDate": "已是最新版本",
-            "checkFailed": "检查更新失败，稍后再试"
+            "check": "检查更新"
         },
-        "website": "官方网站",
-        "repository": "代码仓库",
-        "license": "开源许可",
-        "redistributionTerms": "二次开发约定",
+        "license": "开源许可全文",
+        "redistributionTerms": "MusicFree 使用约定",
         "thirdPartyLicenses": "第三方开源许可",
+        "modifications": {
+            "title": "本版修改",
+            "body": "本版由 blockeet 独立修改：应用名称、图标、应用 ID 与深链改为 netMusic；最低系统提升到 Android 16；停用上游自动更新与发行配置；新增离线许可与来源说明。"
+        },
+        "warranty": {
+            "title": "无担保声明",
+            "body": "本版本按 GNU AGPL 第 3 版发布，允许依照该许可修改和再分发，在法律允许的范围内不提供担保。"
+        },
         "a11y": {
             "version": "版本 {version}",
             "versionHint": "点按两次复制版本信息",
             "externalLinkHint": "将在其他应用中打开",
-            "qrCodeHint": "点按两次查看二维码",
             "detailHint": "点按两次查看详细内容"
         }
     },
@@ -1286,7 +1298,7 @@
             "notFound": "未找到远端文件或目录，请检查服务器地址及备份路径",
             "rateLimited": "服务器请求过于频繁，请稍后重试",
             "storageFull": "服务器存储空间或配额不足",
-            "tooLarge": "备份超过 MusicFree 的 64 MiB 备份上限，请在「备份内容」里少选几项再试",
+            "tooLarge": "备份超过 netMusic 的 64 MiB 备份上限，请在「备份内容」里少选几项再试",
             "unsupported": "服务器不支持本次请求，请查看错误日志中的请求方法和状态码"
         },
         "opInProgress": "已有操作正在进行，稍等一下",
@@ -1311,7 +1323,7 @@
             },
             "overReadLimit": {
                 "title": "备份已完成",
-                "message": "备份文件已保存。文件超过 64 MiB，当前版本的 MusicFree 即使在本设备上也无法恢复这份备份。请在「备份内容」里少选几项，再点「保存到下载」重新导出。"
+                "message": "备份文件已保存。文件超过 64 MiB，当前版本的 netMusic 即使在本设备上也无法恢复这份备份。请在「备份内容」里少选几项，再点「保存到下载」重新导出。"
             }
         },
         "webdav": {
@@ -1334,7 +1346,7 @@
             "urlConfirm": "读取备份",
             "notBackup": {
                 "title": "备份格式不正确",
-                "message": "请使用由 MusicFree 导出的有效备份"
+                "message": "请使用由 netMusic 导出的有效备份"
             },
             "corrupt": {
                 "title": "备份内容异常",

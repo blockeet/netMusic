@@ -2,39 +2,33 @@ import { useNavigation } from '@react-navigation/native';
 import { useEffect } from 'react';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 
-import authorAvatarSource from '@/assets/images/author-avatar.jpg';
 import { AppBar } from '@/components/layout/AppBar';
 import { PaperPane } from '@/components/layout/PaperPane';
 import { Screen } from '@/components/layout/Screen';
 import { showToast } from '@/components/overlay';
 import { Icon } from '@/components/ui/Icon';
-import { Image } from '@/components/ui/Image';
 import { ListItem } from '@/components/ui/ListItem';
 import { Section } from '@/components/ui/Section';
 import { Text } from '@/components/ui/Text';
 import { errorLog, useErrorRecords } from '@/core/errorLog';
-import { layout, radius, space } from '@/design';
+import { layout, space } from '@/design';
 import { useBackAction } from '@/hooks/useBackAction';
 import { useContentColumn } from '@/hooks/useContentColumn';
 import { useT } from '@/i18n';
-import { officialLinks } from '@/utils/officialLinks';
-import { showDeveloperWordsPanel } from '@/widgets/overlays/DeveloperWordsPanel';
-import { showOfficialAccountPanel } from '@/widgets/overlays/OfficialAccountPanel';
+import { officialLinks, upstreamLinks } from '@/utils/officialLinks';
+import { showAppLicensePanel } from '@/widgets/overlays/AppLicensePanel';
 import { showRedistributionTermsPanel } from '@/widgets/overlays/RedistributionTermsPanel';
 import { showThirdPartyLicensesPanel } from '@/widgets/overlays/ThirdPartyLicensesPanel';
 
 import { AppIdentity } from './components/AppIdentity';
-import { ChannelChip, ChannelChipRow } from './components/ChannelChips';
-
-/** 作者头像边长（dp）：沿用列表内头像刻度，与身份行其余部分同高 */
-const AVATAR_SIZE = 40;
 
 /** package.json 的 license 字段实值；不写已废弃的 AGPL-3.0 */
 const LICENSE_SPDX_ID = 'AGPL-3.0-only';
 
 /**
- * 关于页：先说清这是谁做的、怎么找他，再给报障、官方渠道与协议条款的入口
- * 页面上的每个链接都是编译期常量，故直接打开浏览器，不弹「谨防钓鱼」确认
+ * 关于页：先说明 netMusic 的维护者与本项目入口，再列上游 MusicFree 基线、
+ * 本版修改、许可全文、无担保声明和第三方声明；链接均为编译期常量。
+ * 许可全文与第三方声明来自随包生成物，离线、禁用插件时也能阅读。
  */
 export default function AboutScreen() {
     const t = useT();
@@ -79,65 +73,54 @@ export default function AboutScreen() {
                 >
                     <AppIdentity />
 
-                    <Section title={t('about.section.author')}>
+                    <Section title={t('about.section.maintainer')}>
                         <ListItem
-                            leading={
-                                <Image
-                                    source={authorAvatarSource}
-                                    style={styles.avatar}
-                                />
-                            }
-                            title={
-                                <Text size="lg" weight="bold">
-                                    {t('about.author.name')}
+                            title={<Text>{t('about.maintainer.label')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {t('about.maintainer.name')}
                                 </Text>
                             }
-                            // 头像 40 + 上下 8 = 56，与其余行等高；默认的 12 会撑到 64
                             dense
                         />
-                        <ChannelChipRow>
-                            <ChannelChip
-                                icon="brand-wechat"
-                                label={t('about.channel.officialAccount')}
-                                onPress={() => {
-                                    showOfficialAccountPanel().catch(() => {});
-                                }}
-                                accessibilityHint={t('about.a11y.qrCodeHint')}
-                            />
-                            <ChannelChip
-                                icon="brand-bilibili"
-                                label={t('about.channel.bilibili')}
-                                onPress={() => openLink(officialLinks.bilibili)}
-                                accessibilityHint={t(
-                                    'about.a11y.externalLinkHint',
-                                )}
-                            />
-                            <ChannelChip
-                                icon="brand-xiaohongshu"
-                                label={t('about.channel.xiaohongshu')}
-                                onPress={() =>
-                                    openLink(officialLinks.xiaohongshu)
-                                }
-                                accessibilityHint={t(
-                                    'about.a11y.externalLinkHint',
-                                )}
-                            />
-                        </ChannelChipRow>
+                        <ListItem
+                            title={<Text>{t('about.maintainer.project')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {officialLinks.repository}
+                                </Text>
+                            }
+                            trailing={externalLinkIcon}
+                            trailingInline
+                            onPress={() => openLink(officialLinks.repository)}
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
+                        />
+                        <ListItem
+                            title={<Text>{t('about.maintainer.issue')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {officialLinks.issues}
+                                </Text>
+                            }
+                            trailing={externalLinkIcon}
+                            trailingInline
+                            onPress={() => openLink(officialLinks.issues)}
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
+                        />
                         <ListItem
                             title={
-                                <Text>{t('about.author.developerWords')}</Text>
+                                <Text>{t('about.maintainer.releases')}</Text>
                             }
-                            trailing={detailIcon}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {officialLinks.releases}
+                                </Text>
+                            }
+                            trailing={externalLinkIcon}
                             trailingInline
-                            dense
-                            onPress={() => {
-                                showDeveloperWordsPanel().catch(() => {});
-                            }}
-                            accessibilityHint={t('about.a11y.detailHint')}
+                            onPress={() => openLink(officialLinks.releases)}
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
                         />
-                    </Section>
-
-                    <Section title={t('about.section.feedback')}>
                         <ListItem
                             title={<Text>{t('errorLog.entry')}</Text>}
                             subtitle={
@@ -149,92 +132,49 @@ export default function AboutScreen() {
                                         : t('errorLog.empty')}
                                 </Text>
                             }
-                            trailing={
-                                <Icon
-                                    name="chevron-right"
-                                    size="md"
-                                    color="textDisabled"
-                                />
-                            }
+                            trailing={detailIcon}
                             trailingInline
                             onPress={() => navigation.navigate('ErrorLog')}
                         />
+                    </Section>
+
+                    <Section title={t('about.section.source')}>
                         <ListItem
-                            title={<Text>{t('about.issue')}</Text>}
+                            title={<Text>{t('about.upstream.baseline')}</Text>}
                             subtitle={
                                 <Text size="sm" color="textSecondary">
-                                    {t('about.issueChannel')}
+                                    {t('about.upstream.baselineValue')}
                                 </Text>
                             }
                             trailing={externalLinkIcon}
                             trailingInline
-                            onPress={() => openLink(officialLinks.issues)}
+                            onPress={() => openLink(upstreamLinks.commit)}
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
+                        />
+                        <ListItem
+                            title={<Text>{t('about.upstream.author')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {t('about.upstream.authorValue')}
+                                </Text>
+                            }
+                            trailing={externalLinkIcon}
+                            trailingInline
+                            onPress={() => openLink(upstreamLinks.contributors)}
                             accessibilityHint={t('about.a11y.externalLinkHint')}
                         />
                         <ListItem
                             title={
-                                <Text>
-                                    {t('about.channel.officialAccount')}
-                                </Text>
+                                <Text>{t('about.upstream.repository')}</Text>
                             }
                             subtitle={
                                 <Text size="sm" color="textSecondary">
-                                    {t('about.channel.officialAccountName')}
-                                </Text>
-                            }
-                            trailing={
-                                <Icon
-                                    name="qr-code"
-                                    size="md"
-                                    color="textDisabled"
-                                />
-                            }
-                            trailingInline
-                            onPress={() => {
-                                showOfficialAccountPanel().catch(() => {});
-                            }}
-                            accessibilityHint={t('about.a11y.qrCodeHint')}
-                        />
-                    </Section>
-
-                    <Section title={t('about.section.channels')}>
-                        <ListItem
-                            title={<Text>{t('about.website')}</Text>}
-                            subtitle={
-                                <Text size="sm" color="textSecondary">
-                                    {officialLinks.website}
+                                    {upstreamLinks.repository}
                                 </Text>
                             }
                             trailing={externalLinkIcon}
                             trailingInline
-                            onPress={() => openLink(officialLinks.website)}
-                            accessibilityHint={t('about.a11y.externalLinkHint')}
-                        />
-                        <ListItem
-                            title={<Text>{t('about.repository')}</Text>}
-                            subtitle={
-                                <Text size="sm" color="textSecondary">
-                                    {officialLinks.repository}
-                                </Text>
-                            }
-                            trailing={externalLinkIcon}
-                            trailingInline
-                            onPress={() => openLink(officialLinks.repository)}
-                            accessibilityHint={t('about.a11y.externalLinkHint')}
-                        />
-                    </Section>
-
-                    <Section title={t('about.section.terms')}>
-                        <ListItem
-                            title={<Text>{t('about.license')}</Text>}
-                            subtitle={
-                                <Text size="sm" color="textSecondary">
-                                    {LICENSE_SPDX_ID}
-                                </Text>
-                            }
-                            trailing={externalLinkIcon}
-                            trailingInline
-                            onPress={() => openLink(officialLinks.license)}
+                            onPress={() => openLink(upstreamLinks.repository)}
                             accessibilityHint={t('about.a11y.externalLinkHint')}
                         />
                         <ListItem
@@ -250,6 +190,32 @@ export default function AboutScreen() {
                             accessibilityHint={t('about.a11y.detailHint')}
                         />
                         <ListItem
+                            title={<Text>{t('about.license')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {LICENSE_SPDX_ID}
+                                </Text>
+                            }
+                            trailing={detailIcon}
+                            trailingInline
+                            onPress={() => {
+                                showAppLicensePanel().catch(() => {});
+                            }}
+                            accessibilityHint={t('about.a11y.detailHint')}
+                        />
+                        <ListItem
+                            title={<Text>{t('about.source.current')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {officialLinks.releases}
+                                </Text>
+                            }
+                            trailing={externalLinkIcon}
+                            trailingInline
+                            onPress={() => openLink(officialLinks.releases)}
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
+                        />
+                        <ListItem
                             title={<Text>{t('about.thirdPartyLicenses')}</Text>}
                             trailing={detailIcon}
                             trailingInline
@@ -258,6 +224,24 @@ export default function AboutScreen() {
                                 showThirdPartyLicensesPanel().catch(() => {});
                             }}
                             accessibilityHint={t('about.a11y.detailHint')}
+                        />
+                        <ListItem
+                            title={
+                                <Text>{t('about.modifications.title')}</Text>
+                            }
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {t('about.modifications.body')}
+                                </Text>
+                            }
+                        />
+                        <ListItem
+                            title={<Text>{t('about.warranty.title')}</Text>}
+                            subtitle={
+                                <Text size="sm" color="textSecondary">
+                                    {t('about.warranty.body')}
+                                </Text>
+                            }
                         />
                     </Section>
                 </ScrollView>
@@ -274,10 +258,5 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: layout.listContentMaxWidth,
         alignSelf: 'center',
-    },
-    avatar: {
-        width: AVATAR_SIZE,
-        height: AVATAR_SIZE,
-        borderRadius: radius.full,
     },
 });

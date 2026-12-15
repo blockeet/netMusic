@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/Text';
 import { layout, space } from '@/design';
 import { useOrientation } from '@/hooks/useOrientation';
 import { useT } from '@/i18n';
-import { officialLinks } from '@/utils/officialLinks';
+import { upstreamLinks } from '@/utils/officialLinks';
 
 import type { OverlayProps } from '@/components/overlay';
 
@@ -23,7 +23,7 @@ const REDISTRIBUTION_TERMS = `本软件完全免费，并基于 **AGPL3.0 协议
 3. 打包、二次分发时请保留代码出处：https://github.com/maotoumao/MusicFree
 4. 如果开源协议变更，将在此 Github 仓库更新，不另行通知
 
-代码已开源到 [Github](${officialLinks.repository})，如果打不开试试把链接中的 github 换成 gitcode。`;
+代码已开源到 [Github](${upstreamLinks.repository})，如果打不开试试把链接中的 github 换成 gitcode。`;
 
 /**
  * 「二次开发约定」面板：作者对二次开发者说的四条，逐字引用
@@ -62,6 +62,9 @@ function RedistributionTermsPanelView({ close }: OverlayProps<void, void>) {
                 style={landscape ? styles.fill : styles.scrollShrink}
                 contentContainerStyle={styles.body}
             >
+                <Text size="sm" color="textSecondary">
+                    {t('redistributionTermsPanel.upstreamNote')}
+                </Text>
                 <Markdown
                     source={REDISTRIBUTION_TERMS}
                     onOpenLink={openLink}
@@ -99,6 +102,7 @@ const styles = StyleSheet.create({
         marginRight: space.sm,
     },
     body: {
+        gap: space.md,
         paddingHorizontal: layout.screenGutter,
         paddingBottom: space.xl,
     },

@@ -9,7 +9,7 @@ import { Text } from '@/components/ui/Text';
 import { layout, radius, space } from '@/design';
 import { useOrientation } from '@/hooks/useOrientation';
 import { useT } from '@/i18n';
-import { officialLinks } from '@/utils/officialLinks';
+import { upstreamLinks } from '@/utils/officialLinks';
 
 import type { OverlayProps } from '@/components/overlay';
 
@@ -22,12 +22,12 @@ const INLINE_QR_BLOCK = 160;
  */
 const WORDS_BEFORE_QR = `软件作者是**猫头猫**🐱，不是猫头鹰🦉，也不是什么其他的奇奇怪怪。软件没有其他版本，如果你下载到了付费版/广告版/挂羊头卖狗肉版，那说明你被坏蛋骗了😒。
 
-软件相关信息会发布在公众号【**一只猫头猫**】中👇，也简单做了个[官方网站](${officialLinks.website})。（手机版和桌面版的）下载地址、使用方式、插件开发方式、常见问题都在站点中。`;
+软件相关信息会发布在公众号【**一只猫头猫**】中👇，也简单做了个[官方网站](${upstreamLinks.website})。（手机版和桌面版的）下载地址、使用方式、插件开发方式、常见问题都在站点中。`;
 
 /** 逐字原文的后三段 */
 const WORDS_AFTER_QR = `**还请注意本软件只是个人的业余项目，距离稳定版也有很长一段距离。**如果你在找成熟稳定的音乐软件，可以考虑其他优秀的软件。当然我会一直维护，让它变得尽可能的完善一些。业余时间用爱发电，进度慢还请见谅。
 
-如果有问题或者建议，可以直接去 Github issue 区留言，也可以去公众号【一只猫头猫】留言，也可以去 [QQ 频道](${officialLinks.qqChannel}) 发帖。
+如果有问题或者建议，可以直接去 Github issue 区留言，也可以去公众号【一只猫头猫】留言，也可以去 [QQ 频道](${upstreamLinks.qqChannel}) 发帖。
 
 开发这个软件的最初目的是自用，顺便分享出来给有需要的人。如果这个软件能对你有些帮助，那这就是 MusicFree 存在的意义。`;
 

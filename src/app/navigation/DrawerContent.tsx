@@ -240,7 +240,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                 >
                     <View style={styles.brand}>
                         <Text size="2xl" weight="bold">
-                            MusicFree
+                            netMusic
                         </Text>
                     </View>
 
