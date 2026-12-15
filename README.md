@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-`master` 已导入 MusicFree v1.0.1 源码并完成 M0 的代码改造（M0.1–M0.3），正在补齐 M0 基线验证。**尚未产出或验证可安装的 Android 安装包；Android 16 真机 / 模拟器回归、M1–M5 均未开始。**
+`master` 已导入 MusicFree v1.0.1 源码，完成 M0 的代码改造（M0.1–M0.3）并产出、核对了 Android debug 安装包。**安装包尚未在 Android 16 设备上安装验证；API 36 / API 35 设备回归、M0.4 及 M1–M5 均未开始。**
 
 已落地的部分：
 
@@ -13,9 +13,9 @@
 - **更新渠道**：不再请求上游更新清单，也不自动下载上游发行包；手动「检查更新」打开本项目发行页。在 netMusic 自有更新清单建立前，没有自动更新提示。
 - **调试签名**：不再引用或跟踪 `debug.keystore`，调试构建使用本机默认调试签名；正式签名配置仍在仓库外。
 
-已通过的本地检查（2026-12-15）：`npx tsc --noEmit`、`npm run lint`（0 error，保留 7 条上游 warning）、`npm run depcruise`、`npx jest --ci --runInBand`（171 个测试文件、3025 条用例）、`npm run licenses:js`（打包 Android / iOS 并校验 142 个 JS 包）。详细记录与受阻项见 [M0 验证记录](design/verification/m0.md)。
+已通过的本地检查（2026-12-15）：`npx tsc --noEmit`、`npm run lint`（0 error，保留 7 条上游 warning）、`npm run depcruise`、`npx jest --ci --runInBand`（171 个测试文件、3025 条用例）、`npm run licenses:js`（打包 Android / iOS 并校验 142 个 JS 包），以及 Android 的 `:app:generateCodegenArtifactsFromSchema :app:testDebugUnitTest :app:assembleDebug`（10 个 JVM 测试文件 / 42 条用例，5 个 debug APK）。`apkanalyzer` 核对 APK 的应用 ID 为 `io.github.blockeet.netmusic`，minSdk / targetSdk 均为 36。详细记录与后续项见 [M0 验证记录](design/verification/m0.md)。
 
-当前受阻：本机缺少 Android SDK Platform 37、Build Tools 37.0.0、NDK 27.1.12297006 和 CMake 3.31.6，且下载过慢，未完成 Android Gradle 构建、`apkanalyzer` 身份核对、`npm run licenses` 的 Android 闭包重生成、干净检出从零构建和 API 36 设备回归；当前没有连接测试设备。
+尚未验证：当前没有连接 Android 设备或 API 36 系统镜像，因此未做 API 36 全新安装、启动、播放与 API 35 拒装检查；也未重跑完整的 `npm run licenses`（Android release 闭包）、release 构建、干净检出复建，以及两个 0.2.0 插件的客户端内冒烟。
 
 ## 设计入口
 
