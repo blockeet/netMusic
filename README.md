@@ -2,7 +2,20 @@
 
 一个计划基于 [MusicFree](https://github.com/maotoumao/MusicFree) 二次开发的 Android 音乐播放器。目标是保留现有音源插件和本地歌单，让插件能增加页面入口，并减小不同录音之间的音量落差。
 
-**当前阶段为设计评审。** 本仓库尚未导入 MusicFree 应用源码，没有可安装的客户端。netMusic 由 blockeet 独立维护，与 MusicFree 官方发行版分开发布。
+## 当前进度
+
+`master` 已导入 MusicFree v1.0.1 源码并完成 M0 的代码改造（M0.1–M0.3），正在补齐 M0 基线验证。**尚未产出或验证可安装的 Android 安装包；Android 16 真机 / 模拟器回归、M1–M5 均未开始。**
+
+已落地的部分：
+
+- **独立应用身份**：Android 应用 ID 为 `io.github.blockeet.netmusic`，最低 Android 16（API 36），外部链接使用 `netmusic://app/...` 与 `netmusic://install/...`，使用 netMusic 应用图标和启动图。内部保留上游 Kotlin 命名空间、`MusicFreeSpecs` 与内部占位 URI。
+- **来源与许可**：关于页区分维护者与上游 MusicFree；保留上游署名、原始链接和 MusicFree 使用约定；内置离线可读的 GNU AGPL 第 3 版全文、第三方许可与当前版本对应源码入口。
+- **更新渠道**：不再请求上游更新清单，也不自动下载上游发行包；手动「检查更新」打开本项目发行页。在 netMusic 自有更新清单建立前，没有自动更新提示。
+- **调试签名**：不再引用或跟踪 `debug.keystore`，调试构建使用本机默认调试签名；正式签名配置仍在仓库外。
+
+已通过的本地检查（2026-12-15）：`npx tsc --noEmit`、`npm run lint`（0 error，保留 7 条上游 warning）、`npm run depcruise`、`npx jest --ci --runInBand`（171 个测试文件、3025 条用例）、`npm run licenses:js`（打包 Android / iOS 并校验 142 个 JS 包）。详细记录与受阻项见 [M0 验证记录](design/verification/m0.md)。
+
+当前受阻：本机缺少 Android SDK Platform 37、Build Tools 37.0.0、NDK 27.1.12297006 和 CMake 3.31.6，且下载过慢，未完成 Android Gradle 构建、`apkanalyzer` 身份核对、`npm run licenses` 的 Android 闭包重生成、干净检出从零构建和 API 36 设备回归；当前没有连接测试设备。
 
 ## 设计入口
 
@@ -20,4 +33,4 @@
 
 选定的代码基线为猫头猫（maotoumao）及 MusicFree 贡献者维护的 [MusicFree v1.0.1](https://github.com/maotoumao/MusicFree/tree/7c3c0bf1cc0ac0011a60a90574ecf3a61d202aa2)。原项目地址为 [github.com/maotoumao/MusicFree](https://github.com/maotoumao/MusicFree)。
 
-netMusic 客户端采用 [GNU Affero General Public License 第 3 版（AGPL-3.0-only）](LICENSE)。[来源与变更声明](NOTICE.md) 记录了基线、实际引入范围、原始 MIT 声明的适用范围，以及随应用和源码发布时需要保留的信息。
+netMusic 由 blockeet 独立维护，与 MusicFree 官方发行版分开发布。客户端采用 [GNU Affero General Public License 第 3 版（AGPL-3.0-only）](LICENSE)。[来源与变更声明](NOTICE.md) 记录了基线、实际引入范围、原始 MIT 声明的适用范围、已做的修改，以及随应用和源码发布时需要保留的信息。
