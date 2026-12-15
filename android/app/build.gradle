@@ -84,13 +84,13 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
-static def getVersion() {
-    def inputFile = new File("../package.json")
+static def getVersion(File inputFile) {
     def packageJson = new JsonSlurper().parseText(inputFile.text)
     return packageJson["version"]
 }
 
-def appVersion = getVersion()
+// 以 rootProject（android/）为基准读取客户端 package.json，避免依赖 Gradle 进程的当前目录
+def appVersion = getVersion(rootProject.file("../package.json"))
 def appVersionCode = 400011
 
 android {
