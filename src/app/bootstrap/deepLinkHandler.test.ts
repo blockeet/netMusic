@@ -177,7 +177,7 @@ it('小部件的正在播放页入口：有当前曲时清场并跳页，不走�
     } as MusicItem);
     jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValueOnce(true);
 
-    emitUrl('musicfree://app/now-playing');
+    emitUrl('netmusic://app/now-playing');
     await flush();
 
     expect(player.play).not.toHaveBeenCalled();
@@ -191,7 +191,7 @@ it('小部件的正在播放页入口：没有当前曲时停在原页', async (
     jest.mocked(player.getCurrentMusic).mockReturnValue(null as never);
     jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValueOnce(true);
 
-    emitUrl('musicfree://app/now-playing');
+    emitUrl('netmusic://app/now-playing');
     await flush();
 
     expect(closeBlockingOverlays).not.toHaveBeenCalled();
@@ -207,7 +207,7 @@ it('正在播放页入口已被处理过（原生记账已清）：同一次点�
     } as MusicItem);
     jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValue(false);
 
-    emitUrl('musicfree://app/now-playing');
+    emitUrl('netmusic://app/now-playing');
     await flush();
 
     expect(navigationRef.navigate).not.toHaveBeenCalled();
@@ -229,11 +229,46 @@ it('url 事件被丢掉（React 未就绪）：回到前台时补查原生记账
     jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValue(false);
 });
 
-it('其它 musicfree:// 地址照旧忽略', async () => {
+it('其它 netmusic:// 地址照旧忽略', async () => {
     jest.mocked(navigationRef.navigate).mockClear();
     jest.mocked(localMusic.resolveMusicFile).mockClear();
-    emitUrl('musicfree://app/unknown');
+    emitUrl('netmusic://app/unknown');
     await flush();
     expect(localMusic.resolveMusicFile).not.toHaveBeenCalled();
     expect(navigationRef.navigate).not.toHaveBeenCalled();
+});
+
+describe('外部 scheme 归属 netMusic', () => {
+    it('acceptsNetMusicLinks：netmusic://app/now-playing 作用在正在播放页入口', async () => {
+        jest.mocked(navigationRef.navigate).mockClear();
+        jest.mocked(player.play).mockClear();
+        jest.mocked(player.getCurrentMusic).mockReturnValue({
+            platform: '本地',
+            id: 'netmusic',
+            title: 'netmusic',
+        } as MusicItem);
+        jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValueOnce(
+            true,
+        );
+
+        emitUrl('netmusic://app/now-playing');
+        await flush();
+
+        expect(navigationRef.navigate).toHaveBeenCalledWith('MusicDetail');
+        expect(player.play).not.toHaveBeenCalled();
+    });
+
+    it('ignoresForeignScheme：旧 musicfree:// 的播放与安装链接都不接管，也不当作音频打开', async () => {
+        jest.mocked(navigationRef.navigate).mockClear();
+        jest.mocked(localMusic.resolveMusicFile).mockClear();
+        jest.mocked(appWidget.consumeNowPlayingRequest).mockClear();
+
+        emitUrl('musicfree://app/now-playing');
+        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        await flush();
+
+        expect(localMusic.resolveMusicFile).not.toHaveBeenCalled();
+        expect(navigationRef.navigate).not.toHaveBeenCalled();
+        expect(appWidget.consumeNowPlayingRequest).not.toHaveBeenCalled();
+    });
 });

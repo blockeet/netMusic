@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>MusicFree</string>
+	<string>netMusic</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

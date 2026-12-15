@@ -123,11 +123,11 @@ describe('插件一键安装', () => {
         jest.mocked(navigationRef.navigate).mockClear();
     });
 
-    it('musicfree://install/ 多个地址：逗号分隔、逐个解码，确认后依次安装', async () => {
+    it('netmusic://install/ 多个地址：逗号分隔、逐个解码，确认后依次安装', async () => {
         const a = 'https://ex.com/a.js';
         const b = 'https://ex.com/b.js?x=1,2';
         emitUrl(
-            `musicfree://install/${encodeURIComponent(a)},${encodeURIComponent(
+            `netmusic://install/${encodeURIComponent(a)},${encodeURIComponent(
                 b,
             )}`,
         );
@@ -145,10 +145,21 @@ describe('插件一键安装', () => {
 
     it('直接嵌入的地址不再多解一层：查询参数里的转义原样保留', async () => {
         const raw = 'https://ex.com/a.js?token=one%26two';
-        emitUrl(`musicfree://install/${raw}`);
+        emitUrl(`netmusic://install/${raw}`);
         await flush();
 
         expect(pluginManager.installFromUrl).toHaveBeenCalledWith(raw);
+    });
+
+    it('ignoresForeignScheme：旧 musicfree://install/ 链接不再安装，也不当音频打开', async () => {
+        emitUrl(
+            `musicfree://install/${encodeURIComponent('https://ex.com/a.js')}`,
+        );
+        await flush();
+
+        expect(showConfirmDialog).not.toHaveBeenCalled();
+        expect(pluginManager.installFromUrl).not.toHaveBeenCalled();
+        expect(localMusic.resolveMusicFile).not.toHaveBeenCalled();
     });
 
     it('换歌还没完成时来的安装：等它清完场再弹确认，免得确认框被关掉', async () => {
@@ -167,7 +178,7 @@ describe('插件一键安装', () => {
 
         emitUrl('content://media/w.mp3');
         await flush();
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fa.js');
         await flush();
         expect(showConfirmDialog).not.toHaveBeenCalled();
 
@@ -181,7 +192,7 @@ describe('插件一键安装', () => {
 
     it('未编码的单个地址也能装；坏地址丢掉、重复去重', async () => {
         emitUrl(
-            'musicfree://install/https://ex.com/a.js,not-a-url,%E0%A4%A,https://ex.com/a.js',
+            'netmusic://install/https://ex.com/a.js,not-a-url,%E0%A4%A,https://ex.com/a.js',
         );
         await flush();
 
@@ -192,7 +203,7 @@ describe('插件一键安装', () => {
 
     it('用户取消：不安装', async () => {
         jest.mocked(showConfirmDialog).mockResolvedValue(undefined as never);
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fa.js');
         await flush();
 
         expect(showConfirmDialog).toHaveBeenCalled();
@@ -200,7 +211,7 @@ describe('插件一键安装', () => {
     });
 
     it('一个可用地址都没有：不弹确认，直接提示无效', async () => {
-        emitUrl('musicfree://install/javascript%3Aalert(1)');
+        emitUrl('netmusic://install/javascript%3Aalert(1)');
         await flush();
 
         expect(showConfirmDialog).not.toHaveBeenCalled();
@@ -213,7 +224,7 @@ describe('插件一键安装', () => {
 
     it('已有插件操作在跑：不弹确认，直接提示稍候', async () => {
         jest.mocked(isPluginOpBusy).mockReturnValueOnce(true);
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fa.js');
         await flush();
 
         expect(showConfirmDialog).not.toHaveBeenCalled();
@@ -225,7 +236,7 @@ describe('插件一键安装', () => {
 
     it('确认期间被别处抢先占用：不重复安装，提示稍候', async () => {
         jest.mocked(startPluginOp).mockReturnValueOnce(false);
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fa.js');
         await flush();
 
         expect(pluginManager.installFromUrl).not.toHaveBeenCalled();
@@ -281,9 +292,9 @@ describe('插件一键安装', () => {
                     finishFirst = () => resolve([{ ok: true, platform: 'a' }]);
                 }) as never,
         );
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fa.js');
         await flush();
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fb.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fb.js');
         await flush();
         expect(showConfirmDialog).toHaveBeenCalledTimes(1);
 
@@ -309,7 +320,7 @@ describe('插件一键安装', () => {
         jest.mocked(localMusic.resolveMusicFile).mockResolvedValue(
             null as never,
         );
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fa.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fa.js');
         await flush();
         emitUrl('content://media/after.mp3');
         await flush();
@@ -356,7 +367,7 @@ describe('插件一键安装', () => {
 
         emitUrl('content://media/v.mp3');
         await flush();
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fv.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fv.js');
         await flush();
         expect(navigationRef.navigate).toHaveBeenCalledWith('MusicDetail');
         expect(showConfirmDialog).not.toHaveBeenCalled();
@@ -408,7 +419,7 @@ describe('插件一键安装', () => {
 
         emitUrl('content://media/c.mp3');
         await flush();
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fc.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fc.js');
         await flush();
         expect(navigationRef.navigate).not.toHaveBeenCalled();
         expect(showConfirmDialog).not.toHaveBeenCalled();
@@ -456,7 +467,7 @@ describe('插件一键安装', () => {
 
             emitUrl('content://media/d.mp3');
             await flush();
-            emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fd.js');
+            emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fd.js');
             await flush();
             jest.advanceTimersByTime(4999);
             await flush();
@@ -487,7 +498,7 @@ describe('插件一键安装', () => {
         );
         emitUrl('content://com.android.providers.downloads/document/77');
         await flush();
-        emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fq.js');
+        emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fq.js');
         await flush();
         expect(showConfirmDialog).not.toHaveBeenCalled();
 
@@ -513,7 +524,7 @@ describe('插件一键安装', () => {
             const url = 'content://stuck.provider/doc/9';
             emitUrl(url);
             await flush();
-            emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fz.js');
+            emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fz.js');
             await flush();
             jest.advanceTimersByTime(2999);
             await flush();
@@ -542,7 +553,7 @@ describe('插件一键安装', () => {
             );
             emitUrl('content://stuck.provider/song.mp3');
             await flush();
-            emitUrl('musicfree://install/https%3A%2F%2Fex.com%2Fw.js');
+            emitUrl('netmusic://install/https%3A%2F%2Fex.com%2Fw.js');
             await flush();
             jest.advanceTimersByTime(9999);
             await flush();

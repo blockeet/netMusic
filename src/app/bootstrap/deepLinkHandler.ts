@@ -17,7 +17,7 @@ import {
 
 const FILE_URL = /^(?:content|file):\/\//i;
 /** 桌面小部件点封面 / 标题时打开的应用内入口（原生 WidgetIntents 发出） */
-const NOW_PLAYING_URL = 'musicfree://app/now-playing';
+const NOW_PLAYING_URL = 'netmusic://app/now-playing';
 
 let listening = false;
 let enabled = false;

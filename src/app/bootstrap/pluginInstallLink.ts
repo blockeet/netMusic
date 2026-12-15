@@ -1,5 +1,5 @@
 /**
- * 插件安装的外部入口：一键安装链接 `musicfree://install/...`、用「打开方式」打开的 .js 插件文件
+ * 插件安装的外部入口：一键安装链接 `netmusic://install/...`、用「打开方式」打开的 .js 插件文件
  * deepLinkHandler 只负责收事件、排队；这里认链接 / 认文件、排到安装链上、弹确认并交给插件页的后台安装编排
  */
 import { showToast } from '@/components/overlay';
@@ -13,8 +13,8 @@ import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { summarizeInstall } from '@/widgets/overlays/installSummary';
 import { isPluginOpBusy, startPluginOp } from '@/widgets/overlays/pluginOp';
 
-/** 一键安装插件：`musicfree://install/<url>[,<url>...]`，每个 url 各自做过 URI 编码（与 0.x 一致） */
-const INSTALL_URL_PREFIX = 'musicfree://install/';
+/** 一键安装插件：`netmusic://install/<url>[,<url>...]`，每个 url 各自做过 URI 编码（与 0.x 一致） */
+const INSTALL_URL_PREFIX = 'netmusic://install/';
 /** 用「打开方式」打开的插件文件：按文件名后缀认（content:// 取 provider 给的显示名），其余文件仍当音频 */
 const PLUGIN_FILE_PATH = /\.js$/i;
 /** 插件安装自成一条链：确认弹窗等用户点的时候，不能堵住后来的打开音频 */

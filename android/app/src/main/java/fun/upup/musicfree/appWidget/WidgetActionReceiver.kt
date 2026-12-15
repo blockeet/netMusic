@@ -49,9 +49,9 @@ internal object FavoriteTokens {
     private fun unescape(part: String) = URLDecoder.decode(part, Charsets.UTF_8.name())
 }
 
-/** 正在播放页的应用内入口；JS 的 deepLinkHandler 认这个地址（Manifest 已声明 musicfree://app） */
+/** 正在播放页的应用内入口；JS 的 deepLinkHandler 认这个地址（Manifest 已声明 netmusic://app） */
 internal object NowPlayingEntry {
-    const val URL = "musicfree://app/now-playing"
+    const val URL = "netmusic://app/now-playing"
 
     /** 只认正在播放页入口；打开文件等其它 Intent 不归这里管 */
     fun matches(action: String?, data: String?): Boolean = action == Intent.ACTION_VIEW && data == URL

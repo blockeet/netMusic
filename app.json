@@ -1,6 +1,6 @@
 {
-  "name": "MusicFree",
-  "displayName": "MusicFree",
+  "name": "netMusic",
+  "displayName": "netMusic",
   "plugins": [
     "expo-image",
     "expo-sharing",

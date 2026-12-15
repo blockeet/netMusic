@@ -9,7 +9,7 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
 
-  var reactNativeFactoryModuleName: String { "MusicFree" }
+  var reactNativeFactoryModuleName: String { "netMusic" }
 
   // 只建 factory；窗口与 React Native 启动由 SceneDelegate 在场景连接时完成（iOS 27 SDK 强制场景生命周期）
   public override func application(

@@ -86,7 +86,7 @@ class FavoriteTokensTest {
     @Test
     fun `不认识的地址不解出身份`() {
         assertNull(FavoriteTokens.decode(null))
-        assertNull(FavoriteTokens.decode("musicfree://app/now-playing"))
+        assertNull(FavoriteTokens.decode("netmusic://app/now-playing"))
         assertNull(FavoriteTokens.decode("musicfree-widget://favorite/only-one"))
     }
 }
@@ -104,10 +104,11 @@ class NowPlayingEntryTest {
     @Test
     fun `只有正在播放页入口才算，打开文件的 Intent 保持原交付路径`() {
         val view = "android.intent.action.VIEW"
-        assertTrue(NowPlayingEntry.matches(view, "musicfree://app/now-playing"))
+        assertTrue(NowPlayingEntry.matches(view, "netmusic://app/now-playing"))
         assertFalse(NowPlayingEntry.matches(view, "file:///sdcard/Music/a.mp3"))
         assertFalse(NowPlayingEntry.matches(view, "content://media/external/audio/media/1"))
-        assertFalse(NowPlayingEntry.matches("android.intent.action.MAIN", "musicfree://app/now-playing"))
+        assertFalse(NowPlayingEntry.matches("android.intent.action.MAIN", "netmusic://app/now-playing"))
+        assertFalse(NowPlayingEntry.matches(view, "musicfree://app/now-playing"))
         assertFalse(NowPlayingEntry.matches(view, null))
     }
 }
