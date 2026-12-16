@@ -82,19 +82,21 @@ async function callPluginMethod<R>(
         spec.normalizeArgs?.(args, {
             supportedSearchTypes: ctx.supportedSearchTypes,
         }) ?? args;
-    if (__DEV__) {
+    try {
+        const raw = (await fn.apply(def, finalArgs)) ?? spec.defaultResult();
+        return (
+            spec.normalizeResult ? spec.normalizeResult(raw, ctx.platform) : raw
+        ) as R;
+    } catch (error) {
         console.warn(
-            '[plugin] calling method:',
+            '[plugin]',
             ctx.platform,
             method,
-            'with args:',
-            finalArgs,
+            'invoke',
+            error instanceof TypeError ? 'type' : 'failed',
         );
+        throw error;
     }
-    const raw = (await fn.apply(def, finalArgs)) ?? spec.defaultResult();
-    return (
-        spec.normalizeResult ? spec.normalizeResult(raw, ctx.platform) : raw
-    ) as R;
 }
 
 /** 装配类型化方法门面：外部调用点拿到 PluginMethods 的完整类型，归口内部统一走 callPluginMethod */

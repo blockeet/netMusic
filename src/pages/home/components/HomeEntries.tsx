@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { isDownloadSupported } from '@/core/download';
 import { useT } from '@/i18n';
+import { ExtensionSection } from '@/widgets/extension/ExtensionSection';
 
 import { EntryCards } from './EntryCards';
 import { HistoryEntryCard } from './HistoryEntryCard';
@@ -57,5 +58,10 @@ export function HomeEntries() {
             onPress: () => navigation.navigate('RecommendPlaylists'),
         },
     );
-    return <EntryCards featured={<HistoryEntryCard />} items={items} />;
+    return (
+        <>
+            <EntryCards featured={<HistoryEntryCard />} items={items} />
+            <ExtensionSection slot="home.shortcuts" />
+        </>
+    );
 }

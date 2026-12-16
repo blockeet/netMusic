@@ -147,9 +147,12 @@ async function installPluginsFromLink(url: string): Promise<void> {
     }
     const ok = await showConfirmDialog({
         title: t('pluginManager.installConfirm.title'),
-        message: t('pluginManager.installConfirm.fromUrls', {
-            urls: urls.join('\n'),
-        }),
+        message:
+            t('extension.trust') +
+            '\n' +
+            t('pluginManager.installConfirm.fromUrls', {
+                urls: urls.join('\n'),
+            }),
         confirmText: t('pluginManager.installConfirm.confirm'),
     });
     if (!ok) {
@@ -170,7 +173,10 @@ async function installPluginFile(url: string, name: string): Promise<void> {
     }
     const ok = await showConfirmDialog({
         title: t('pluginManager.installConfirm.title'),
-        message: t('pluginManager.installConfirm.fromFile', { name }),
+        message:
+            t('extension.trust') +
+            '\n' +
+            t('pluginManager.installConfirm.fromFile', { name }),
         confirmText: t('pluginManager.installConfirm.confirm'),
     });
     if (!ok) {

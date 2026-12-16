@@ -1,5 +1,6 @@
 import { Section } from '@/components/ui/Section';
 import { useT } from '@/i18n';
+import { ExtensionSection } from '@/widgets/extension/ExtensionSection';
 
 import { SwitchRow } from './SettingRows';
 
@@ -10,27 +11,30 @@ import { SwitchRow } from './SettingRows';
 export function PluginSection() {
     const t = useT();
     return (
-        <Section title={t('settings.plugin.section')}>
-            <SwitchRow
-                configKey="plugin.uiEnabled"
-                label={t('extension.enabled')}
-                description={t('extension.description')}
-            />
-            <SwitchRow
-                configKey="basic.autoUpdatePlugin"
-                label={t('settings.plugin.autoUpdate')}
-                description={t('settings.plugin.autoUpdateHint')}
-            />
-            <SwitchRow
-                configKey="basic.notCheckPluginVersion"
-                label={t('settings.plugin.allowDowngrade')}
-                description={t('settings.plugin.allowDowngradeHint')}
-            />
-            <SwitchRow
-                configKey="plugin.ignoreAppVersion"
-                label={t('settings.plugin.ignoreAppVersion')}
-                description={t('settings.plugin.ignoreAppVersionHint')}
-            />
-        </Section>
+        <>
+            <Section title={t('settings.plugin.section')}>
+                <SwitchRow
+                    configKey="plugin.uiEnabled"
+                    label={t('extension.enabled')}
+                    description={t('extension.description')}
+                />
+                <SwitchRow
+                    configKey="basic.autoUpdatePlugin"
+                    label={t('settings.plugin.autoUpdate')}
+                    description={t('settings.plugin.autoUpdateHint')}
+                />
+                <SwitchRow
+                    configKey="basic.notCheckPluginVersion"
+                    label={t('settings.plugin.allowDowngrade')}
+                    description={t('settings.plugin.allowDowngradeHint')}
+                />
+                <SwitchRow
+                    configKey="plugin.ignoreAppVersion"
+                    label={t('settings.plugin.ignoreAppVersion')}
+                    description={t('settings.plugin.ignoreAppVersionHint')}
+                />
+            </Section>
+            <ExtensionSection slot="settings.sections" />
+        </>
     );
 }

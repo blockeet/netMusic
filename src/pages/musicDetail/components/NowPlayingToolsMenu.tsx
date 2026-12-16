@@ -19,6 +19,7 @@ import { space } from '@/design';
 import { useT } from '@/i18n';
 import { os } from '@/infra/device';
 import { stash } from '@/infra/stash';
+import { useExtensionEntries } from '@/widgets/extension/ExtensionSection';
 import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
 import { showEqualizerPanel } from '@/widgets/overlays/EqualizerPanel';
 import { showLyricFontSizePanel } from '@/widgets/overlays/LyricFontSizePanel';
@@ -72,6 +73,7 @@ export const NowPlayingToolsMenu = memo(function NowPlayingToolsMenuBase() {
         useFloatingLyricToggle();
     // 歌词工具行的溢出动作（复制 / 编辑 / 恢复默认 / 桌面歌词设置）与竖屏同一份
     const lyricMoreItems = useLyricMoreItems();
+    const extensions = useExtensionEntries('player.actions', currentMusic);
 
     /**
      * 一张表列完：先歌曲侧（音质 / 倍速或均衡器 / 下载 / 评论），再歌词侧，末尾「更多」转既有单曲面板
@@ -218,6 +220,7 @@ export const NowPlayingToolsMenu = memo(function NowPlayingToolsMenuBase() {
                 }
             },
         });
+        items.push(...extensions);
         showActionSheetPanel({ items });
     }, [
         t,
@@ -239,6 +242,7 @@ export const NowPlayingToolsMenu = memo(function NowPlayingToolsMenuBase() {
         floatingLyricEnabled,
         toggleFloatingLyric,
         lyricMoreItems,
+        extensions,
     ]);
 
     return (

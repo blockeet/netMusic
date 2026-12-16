@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -10,16 +9,15 @@ import { config, useConfig } from '@/core/config';
 import {
     isLegacyAppOnly,
     pluginManager,
-    pluginQueryKey,
     usePlugin,
     usePluginAlternative,
     usePlugins,
-    usePluginUserVariables,
 } from '@/core/plugin';
 import { space } from '@/design';
 import { useT } from '@/i18n';
 import { shareText } from '@/infra/share';
 import { firstNonBlank } from '@/utils/text';
+import { useEditVariables } from '@/widgets/extension/ExtensionSection';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import {
     promptImportMedia,
@@ -27,7 +25,6 @@ import {
 } from '@/widgets/overlays/importMedia';
 import { showPluginAlternativePanel } from '@/widgets/overlays/PluginAlternativePanel';
 import { showPluginDescriptionPanel } from '@/widgets/overlays/PluginDescriptionPanel';
-import { showPluginVariablesPanel } from '@/widgets/overlays/PluginVariablesPanel';
 
 import type { InstallFailure } from '@/core/plugin';
 import type { TranslationKey } from '@/i18n';
@@ -83,10 +80,10 @@ export function PluginDetails({
     onGone,
 }: PluginDetailsProps) {
     const t = useT();
-    const queryClient = useQueryClient();
+    const edit = useEditVariables();
     const plugin = usePlugin(platform);
     const disabled = useConfig('plugin.disabledUi') ?? [];
-    const currentValues = usePluginUserVariables(platform);
+
     const currentAlternative = usePluginAlternative(platform);
     const allPlugins = usePlugins();
     const importingRef = useRef(false);
@@ -147,26 +144,7 @@ export function PluginDetails({
         run().catch(() => {});
     };
 
-    const editVariables = async () => {
-        if (!plugin.userVariables) {
-            return;
-        }
-        const values = await showPluginVariablesPanel({
-            platform,
-            variables: plugin.userVariables,
-            currentValues,
-        });
-        if (values !== undefined) {
-            pluginManager.setUserVariables(platform, values);
-            // 变量变更 → 该来源旧缓存作废（含未来榜单/推荐等）
-            // 非活跃查询直接删除，活跃查询清空并用新变量重取
-            const queryKey = pluginQueryKey(platform);
-            queryClient.removeQueries({ queryKey, type: 'inactive' });
-            queryClient
-                .resetQueries({ queryKey, type: 'active' })
-                .catch(() => {});
-        }
-    };
+    const editVariables = () => edit(platform);
 
     const setAlternative = async () => {
         const chosen = await showPluginAlternativePanel({

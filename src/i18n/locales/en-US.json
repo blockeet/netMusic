@@ -1,5 +1,10 @@
 {
     "extension": {
+        "trust": "Plugins run in the same JavaScript runtime as the app, even when plugin pages are off. Only install plugins you trust.",
+        "visit": "Open external website?",
+        "failed": "Operation failed. Retry or go back.",
+        "search": "Search",
+        "empty": "No results",
         "enabled": "Plugin pages",
         "description": "Show shortcuts from enabled plugins. Control each plugin in its details.",
         "allow": "Allow plugin pages",

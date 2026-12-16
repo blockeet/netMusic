@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 import { pickFile } from '@/infra/documentPicker';
 import { normalizeHttpUrl } from '@/utils/url';
 import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
+import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { summarizeInstall } from '@/widgets/overlays/installSummary';
 import { pluginOpAtom, startPluginOp } from '@/widgets/overlays/pluginOp';
 import { showTextPromptPanel } from '@/widgets/overlays/TextPromptPanel';
@@ -39,7 +40,14 @@ export function useAddPlugin(): { promptAdd: () => void; installing: boolean } {
         }
     }, []);
 
-    const promptAdd = useCallback(() => {
+    const promptAdd = useCallback(async () => {
+        if (
+            !(await showConfirmDialog({
+                title: t('pluginManager.installConfirm.title'),
+                message: t('extension.trust'),
+            }))
+        )
+            return;
         showActionSheetPanel({
             title: t('pluginManager.add.title'),
             items: [

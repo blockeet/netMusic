@@ -2,6 +2,7 @@ import type { ArtistDetailParams } from '@/pages/artistDetail';
 import type { DirectoryBrowserParams } from '@/pages/directoryBrowser';
 import type { EditLyricParams } from '@/pages/editLyric';
 import type { EditPlaylistInfoParams } from '@/pages/editPlaylistInfo';
+import type { ExtensionParams } from '@/pages/extension';
 import type { LocalCollectionDetailParams } from '@/pages/localCollectionDetail';
 import type { MusicCommentsParams } from '@/pages/musicComments';
 import type { MusicSelectionParams } from '@/pages/musicSelection';
@@ -22,6 +23,7 @@ type RootStackParamList = {
     SearchPage: undefined;
     History: undefined;
     LocalMusic: undefined;
+    ExtensionPage: ExtensionParams;
     LocalCollectionDetail: LocalCollectionDetailParams;
     DirectoryBrowser: DirectoryBrowserParams;
     ScanSettings: ScanSettingsParams;

@@ -20,6 +20,7 @@ import DownloadManagerScreen from '@/pages/downloadManager';
 import EditLyricScreen from '@/pages/editLyric';
 import EditPlaylistInfoScreen from '@/pages/editPlaylistInfo';
 import ErrorLogScreen from '@/pages/errorLog';
+import ExtensionScreen from '@/pages/extension';
 import HistoryScreen from '@/pages/history';
 import LocalCollectionDetailScreen from '@/pages/localCollectionDetail';
 import LocalMusicScreen from '@/pages/localMusic';
@@ -66,6 +67,7 @@ export function RootNavigator() {
             <Stack.Screen name="Home" component={HomeDrawer} />
             <Stack.Screen name="SearchPage" component={SearchPageScreen} />
             <Stack.Screen name="History" component={HistoryScreen} />
+            <Stack.Screen name="ExtensionPage" component={ExtensionScreen} />
             <Stack.Screen name="LocalMusic" component={LocalMusicScreen} />
             <Stack.Screen
                 name="LocalCollectionDetail"
