@@ -23,6 +23,9 @@ import { sourcePluginOf } from './sourcePlugin';
 import { PluginSourceStore } from './sourceStore';
 import { getPlugins, setPlugins } from './store';
 import { installedUi } from './uiManifest';
+import { UiRegistry } from './uiRegistry';
+export type { Activation } from './uiRegistry';
+export type { UiSlot, UiAction, UiSection, UiPage } from './uiManifest';
 
 import type {
     InstallResult,
@@ -199,6 +202,24 @@ function withoutUndefined<T extends object>(value: T): Partial<T> {
 
 export class PluginManager implements IPluginManager, IPluginTransfer {
     readonly #config: IConfig;
+    readonly ui = new UiRegistry();
+
+    #replacePlugins(next: ReadonlyMap<string, Plugin>) {
+        setPlugins(next);
+        this.#syncUi();
+    }
+
+    #syncUi() {
+        const disabled = new Set(this.#config.get('plugin.disabledUi'));
+        const plugins = getPlugins();
+        this.ui.replace(
+            this.#config.get('plugin.uiEnabled')
+                ? this.getOrder()
+                      .filter(p => this.isEnabled(p) && !disabled.has(p))
+                      .map(p => plugins.get(p)!)
+                : [],
+        );
+    }
     readonly #store = new PluginSourceStore();
     readonly #meta = new PluginMeta();
     /** setup 完成注册表与源码文件同步后解除 ready 屏障；写操作会先等待该屏障，避免启动期间的更新被全量发布覆盖 */
@@ -425,7 +446,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         // 从 live 列表与注册表移除（保留 order/disabled/userVars/alt，重装恢复偏好）
         const next = new Map(getPlugins());
         next.delete(platform);
-        setPlugins(next);
+        this.#replacePlugins(next);
         this.#meta.removeMeta(platform);
         if (record?.file) {
             await this.#deleteTombstoned([record.file]);
@@ -453,7 +474,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             next.delete(platform);
             this.#meta.removeMeta(platform);
         }
-        setPlugins(next);
+        this.#replacePlugins(next);
         await this.#deleteTombstoned(files);
     }
 
@@ -544,6 +565,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     setEnabled(platform: string, enabled: boolean): void {
         this.#meta.setEnabled(platform, enabled);
+        this.#syncUi();
     }
 
     // —— 排序（wire 存 Record，API 用有序 platform 数组）——
@@ -562,6 +584,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             order[platform] = index;
         });
         this.#meta.setOrderRecord(order);
+        this.#syncUi();
     }
 
     // —— 用户变量 / 替代源 ——
@@ -595,6 +618,10 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         } finally {
             this.#markReady();
             this.#watchAppVersionGate();
+            this.#config.subscribe(
+                ['plugin.uiEnabled', 'plugin.disabledUi'],
+                () => this.#syncUi(),
+            );
         }
     }
 
@@ -640,7 +667,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             }
         }
         if (changed) {
-            setPlugins(next);
+            this.#replacePlugins(next);
         }
     }
 
@@ -745,7 +772,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 this.#createPlugin(platform, record, versionMismatch),
             );
         }
-        setPlugins(plugins);
+        this.#replacePlugins(plugins);
 
         this.#scheduleCleanup(loserFiles, quarantineFiles);
     }
@@ -1090,6 +1117,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 }
                 if (changed) {
                     this.#meta.setOrderRecord(order);
+                    this.#syncUi();
                 }
             }
         }
@@ -1479,7 +1507,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     #publish(platform: string, plugin: Plugin): void {
         const next = new Map(getPlugins());
         next.set(platform, plugin);
-        setPlugins(next);
+        this.#replacePlugins(next);
     }
 }
 

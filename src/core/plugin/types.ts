@@ -1,4 +1,5 @@
 import type { UiParseResult } from './uiManifest';
+import type { UiRegistry } from './uiRegistry';
 import type { IConfig } from '@/core/config';
 import type {
     AlbumInfoResult,
@@ -199,6 +200,7 @@ export interface SubscribeSource {
 
 /** 管理器端口 */
 export interface IPluginManager {
+    readonly ui: UiRegistry;
     /** 启动：读注册表（快）/ 升级首次迁移（一次性）；bootstrap await，不阻塞首屏渲染 */
     setup(): Promise<void>;
 

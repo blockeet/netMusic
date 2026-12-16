@@ -4,7 +4,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { showToast } from '@/components/overlay';
 import { PanelRow } from '@/components/ui/PanelRow';
+import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
+import { config, useConfig } from '@/core/config';
 import {
     isLegacyAppOnly,
     pluginManager,
@@ -83,6 +85,7 @@ export function PluginDetails({
     const t = useT();
     const queryClient = useQueryClient();
     const plugin = usePlugin(platform);
+    const disabled = useConfig('plugin.disabledUi') ?? [];
     const currentValues = usePluginUserVariables(platform);
     const currentAlternative = usePluginAlternative(platform);
     const allPlugins = usePlugins();
@@ -269,6 +272,23 @@ export function PluginDetails({
                 </Text>
             ) : null}
             <ScrollView style={styles.body}>
+                {plugin.ui?.kind === 'valid' ? (
+                    <View style={styles.uiSwitch}>
+                        <Text>{t('extension.allow')}</Text>
+                        <Switch
+                            accessibilityLabel={t('extension.allow')}
+                            checked={!disabled.includes(platform)}
+                            onChange={on =>
+                                config.set(
+                                    'plugin.disabledUi',
+                                    on
+                                        ? disabled.filter(p => p !== platform)
+                                        : [...disabled, platform],
+                                )
+                            }
+                        />
+                    </View>
+                ) : null}
                 {hasDescription ? (
                     <View style={styles.usageRow}>
                         <PanelRow
@@ -351,6 +371,11 @@ const styles = StyleSheet.create({
     root: {
         flexGrow: 1,
         flexShrink: 1,
+    },
+    uiSwitch: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
     },
     title: {
         paddingHorizontal: space.lg,

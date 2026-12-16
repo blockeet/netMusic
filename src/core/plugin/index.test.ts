@@ -235,6 +235,49 @@ it('安装时保存 UI 元数据，声明错误仍保留音源', async () => {
     });
 });
 
+it('仅在成功安装后替换页面，停用和重启均换代', async () => {
+    const m = await setupFresh();
+    const url = 'https://ex/page.js';
+    const ui = {
+        version: 1,
+        requires: [],
+        entries: [],
+        pages: [
+            { id: 'p', title: 'P', sections: [{ type: 'text', text: 't' }] },
+        ],
+    };
+    const install = async (source: string) => {
+        routeHttp({ [url]: source });
+        return m.installFromUrl(url);
+    };
+    await install(
+        JSON.stringify({ platform: 'p', version: '1.0.0', netMusic: { ui } }),
+    );
+    const page = () => m.ui.getPage('p', 'p');
+    expect(page()).toBeUndefined();
+    setConfig('plugin.uiEnabled', true);
+    const first = page()!.token;
+    await install('not json');
+    expect(m.ui.isCurrent(first)).toBe(true);
+    setConfig('plugin.disabledUi', ['p']);
+    expect(page()).toBeUndefined();
+    setConfig('plugin.disabledUi', []);
+    expect(m.ui.isCurrent(first)).toBe(false);
+    m.setEnabled('p', false);
+    expect(page()).toBeUndefined();
+    m.setEnabled('p', true);
+    expect(page()).toBeDefined();
+    await install(
+        JSON.stringify({
+            platform: 'p',
+            version: '2.0.0',
+            netMusic: { ui: { version: 2 } },
+        }),
+    );
+    expect(page()).toBeUndefined();
+    expect(m.getByPlatform('p')?.version).toBe('2.0.0');
+});
+
 describe('snapshotPlugins', () => {
     it('installed：按 order 排、仅 http(s) srcUrl、按 srcUrl 去重、排除无源', async () => {
         const manager = await setupFresh();

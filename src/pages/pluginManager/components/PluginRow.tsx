@@ -87,6 +87,11 @@ function RowBodyView({
             <Text size="lg" weight="medium" numberOfLines={1}>
                 {plugin.platform}
             </Text>
+            {plugin.ui?.kind === 'invalid' ? (
+                <Text size="sm" color="danger">
+                    {t('extension.invalid')} ({plugin.ui.reason})
+                </Text>
+            ) : null}
             <View style={styles.info}>
                 {meta ? (
                     <Text size="sm" color="textSecondary" numberOfLines={1}>

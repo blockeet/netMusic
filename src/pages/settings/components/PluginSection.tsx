@@ -12,6 +12,11 @@ export function PluginSection() {
     return (
         <Section title={t('settings.plugin.section')}>
             <SwitchRow
+                configKey="plugin.uiEnabled"
+                label={t('extension.enabled')}
+                description={t('extension.description')}
+            />
+            <SwitchRow
                 configKey="basic.autoUpdatePlugin"
                 label={t('settings.plugin.autoUpdate')}
                 description={t('settings.plugin.autoUpdateHint')}

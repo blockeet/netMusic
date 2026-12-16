@@ -1,4 +1,10 @@
 {
+    "extension": {
+        "enabled": "外掛頁面",
+        "description": "顯示已啟用外掛提供的入口，可在外掛詳情中個別關閉。",
+        "allow": "允許顯示外掛頁面",
+        "invalid": "頁面宣告無效，已停用頁面"
+    },
     "common": {
         "cancel": "取消",
         "confirm": "確認",

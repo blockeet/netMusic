@@ -1,4 +1,10 @@
 {
+    "extension": {
+        "enabled": "Plugin pages",
+        "description": "Show shortcuts from enabled plugins. Control each plugin in its details.",
+        "allow": "Allow plugin pages",
+        "invalid": "Invalid declaration. Pages disabled"
+    },
     "common": {
         "cancel": "Cancel",
         "confirm": "Confirm",

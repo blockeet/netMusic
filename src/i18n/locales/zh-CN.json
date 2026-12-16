@@ -1,4 +1,10 @@
 {
+    "extension": {
+        "enabled": "插件页面",
+        "description": "显示已启用插件提供的入口，可在插件详情中单独关闭。",
+        "allow": "允许显示插件页面",
+        "invalid": "页面声明无效，已停用页面"
+    },
     "common": {
         "cancel": "取消",
         "confirm": "确认",
