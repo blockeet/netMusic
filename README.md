@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-`master` 已导入 MusicFree v1.0.1 源码，完成 M0 的代码改造（M0.1–M0.3）并产出、核对了 Android debug 安装包。**安装包尚未在 Android 16 设备上安装验证；API 36 / API 35 设备回归、M0.4 及 M1–M5 均未开始。**
+`master` 已导入 MusicFree v1.0.1 源码，完成 M0.1–M0.3 代码改造和 Android debug 构建。**M0.4 已在 Android 16（API 36）模拟器上完成首轮测试，跨安装恢复和 QQ 歌单点播仍有失败样本。** M1–M5 尚未开始。
 
 已落地的部分：
 
@@ -15,7 +15,7 @@
 
 已通过的本地检查（2026-12-15）：`npx tsc --noEmit`、`npm run lint`（0 error，保留 7 条上游 warning）、`npm run depcruise`、`npx jest --ci --runInBand`（171 个测试文件、3025 条用例）、`npm run licenses:js`（打包 Android / iOS 并校验 142 个 JS 包），以及 Android 的 `:app:generateCodegenArtifactsFromSchema :app:testDebugUnitTest :app:assembleDebug`（10 个 JVM 测试文件 / 42 条用例，5 个 debug APK）。`apkanalyzer` 核对 APK 的应用 ID 为 `io.github.blockeet.netmusic`，minSdk / targetSdk 均为 36。详细记录与后续项见 [M0 验证记录](design/verification/m0.md)。
 
-尚未验证：当前没有连接 Android 设备或 API 36 系统镜像，因此未做 API 36 全新安装、启动、播放与 API 35 拒装检查；也未重跑完整的 `npm run licenses`（Android release 闭包）、release 构建、干净检出复建，以及两个 0.2.0 插件的客户端内冒烟。
+2026-12-16 在 API 36 模拟器上验证了全新安装、本地播放控制、B 站音频和歌词缓存，以及 QQ 歌单导入与去重。两份 0.2.0 插件分别安装测试。卸载重装后恢复备份会跳过本地歌曲，部分 QQ 曲目取源不稳定。实际出声、API 35 拒装、更高 API 回归、完整 `npm run licenses`、release 构建和干净检出复建仍待验证。
 
 ## 设计入口
 
