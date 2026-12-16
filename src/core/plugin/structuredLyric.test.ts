@@ -107,8 +107,12 @@ describe('env.capabilities', () => {
                 "Object.defineProperty(env, 'capabilities', { value: { structuredLyric: false } });",
             ),
         ).toThrow(TypeError);
-        expect(env.capabilities).toEqual({ structuredLyric: true });
+        expect(env.capabilities).toEqual({
+            structuredLyric: true,
+            netMusicUi: 1,
+        });
         expect(createSandboxEnv(() => ({})).capabilities).toEqual({
+            netMusicUi: 1,
             structuredLyric: true,
         });
     });
@@ -138,7 +142,10 @@ describe('env.capabilities', () => {
     it('展开 / 拷贝 env 时带得出来（可枚举）', () => {
         const env = createSandboxEnv(() => ({}));
 
-        expect({ ...env }.capabilities).toEqual({ structuredLyric: true });
+        expect({ ...env }.capabilities).toEqual({
+            structuredLyric: true,
+            netMusicUi: 1,
+        });
     });
 });
 

@@ -218,6 +218,23 @@ beforeEach(() => {
     setPlugins(new Map());
 });
 
+it('安装时保存 UI 元数据，声明错误仍保留音源', async () => {
+    const manager = await setupFresh();
+    routeHttp({
+        'https://ex/p.js': JSON.stringify({
+            platform: 'p',
+            version: '1.0.0',
+            netMusic: { ui: { version: 2 } },
+        }),
+    });
+    const [result] = await manager.installFromUrl('https://ex/p.js');
+    expect(result?.ok).toBe(true);
+    expect(manager.getByPlatform('p')?.ui).toEqual({
+        kind: 'invalid',
+        reason: 'version',
+    });
+});
+
 describe('snapshotPlugins', () => {
     it('installed：按 order 排、仅 http(s) srcUrl、按 srcUrl 去重、排除无源', async () => {
         const manager = await setupFresh();

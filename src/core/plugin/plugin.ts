@@ -26,6 +26,7 @@ export interface PluginRuntimeDeps {
 }
 
 export class PluginImpl implements Plugin {
+    readonly ui?: PluginMetaRecord['ui'];
     readonly platform: string;
     readonly hash: string;
     readonly version?: string;
@@ -53,6 +54,7 @@ export class PluginImpl implements Plugin {
     ) {
         this.platform = platform;
         this.hash = meta.hash;
+        this.ui = meta.ui;
         this.version = meta.version;
         this.appVersion = meta.appVersion;
         this.author = meta.author;

@@ -103,6 +103,8 @@ export interface RecommendSheetTagsResult {
  * 方法名 / 签名与桌面版 + 既有插件生态对齐（wire 契约）
  */
 export interface PluginDefinition {
+    /** 可选的宿主扩展。插件输入在安装时分项校验。 */
+    netMusic?: { ui?: unknown };
     platform: string;
     version?: string;
     appVersion?: string;

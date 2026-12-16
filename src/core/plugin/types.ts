@@ -1,3 +1,4 @@
+import type { UiParseResult } from './uiManifest';
 import type { IConfig } from '@/core/config';
 import type {
     AlbumInfoResult,
@@ -28,6 +29,7 @@ import type {
  * UI 列表 / 能力过滤 / 版本检查全从此读，零编译零源码 IO
  */
 export interface PluginMetaRecord {
+    ui?: Exclude<UiParseResult, { kind: 'absent' }>;
     /** 实际源码文件名（新装 = <hash>.js；legacy 迁移暂用原名，清理段可规范化） */
     file: string;
     /** SHA256(源码)：去重 / 更新 / 校验 */
@@ -130,6 +132,7 @@ export type PluginMethodName = keyof PluginMethods;
  * 插件实体：pending 即可读缓存元数据，方法调用时自动懒编译
  */
 export interface Plugin {
+    readonly ui?: PluginMetaRecord['ui'];
     /** 用户身份（注册表 key / MediaItem.platform） */
     readonly platform: string;
     /** 内容身份（文件 <hash>.js / 去重 / 更新删旧） */

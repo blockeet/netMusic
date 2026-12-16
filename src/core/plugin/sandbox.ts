@@ -159,11 +159,13 @@ export interface SandboxEnv {
  * 静态只读，与用户设置无关；整个对象或某一项缺失，插件都按不支持处理
  */
 interface HostCapabilities {
+    readonly netMusicUi: 1;
     /** getLyric 返回的结构化歌词（`lines`）会被读取 */
     readonly structuredLyric: boolean;
 }
 
 const HOST_CAPABILITIES: HostCapabilities = Object.freeze({
+    netMusicUi: 1,
     structuredLyric: true,
 });
 

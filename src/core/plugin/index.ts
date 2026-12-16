@@ -22,6 +22,7 @@ import { compile, createSandboxEnv } from './sandbox';
 import { sourcePluginOf } from './sourcePlugin';
 import { PluginSourceStore } from './sourceStore';
 import { getPlugins, setPlugins } from './store';
+import { installedUi } from './uiManifest';
 
 import type {
     InstallResult,
@@ -1146,6 +1147,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             file,
             hash,
             version: definition.version,
+            ui: installedUi(definition, supportedMethods),
             author: definition.author,
             description: definition.description,
             ...withoutUndefined(sourceMeta),
