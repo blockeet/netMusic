@@ -1,5 +1,13 @@
 {
     "extension": {
+        "confirm": "Confirm import",
+        "retry": "Retry unfinished step",
+        "added": "Tracks added · {added}",
+        "again": "Import another playlist",
+        "createFailed": "Could not create the playlist. Try again.",
+        "sortFailed": "Playlist created. Sorting failed. Retry to use the same playlist.",
+        "createdAddFailed": "Playlist created. Adding tracks failed. Retry to use the same playlist.",
+        "addFailed": "Could not add tracks. Retry or select a different playlist.",
         "link": "Playlist link",
         "preview": "Preview playlist",
         "destination": "Choose a playlist",

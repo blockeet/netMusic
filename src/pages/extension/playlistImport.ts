@@ -1,8 +1,13 @@
+import {
+    playlist,
+    PlaylistMusicSortMode,
+    type AddMusicResult,
+} from '@/core/playlist';
+import { pluginManager, type Activation } from '@/core/plugin';
 import { coerceMusicItem, mediaKey } from '@/utils/media';
 import { normalizeHttpUrl } from '@/utils/url';
 import { runUiRequest } from '@/widgets/extension/actions';
 
-import type { Activation } from '@/core/plugin';
 import type { MusicItem } from '@/types';
 
 export interface ImportPreview {
@@ -52,4 +57,51 @@ export function previewImport(
         existing: present,
         expectedAdded: added,
     };
+}
+
+export interface ImportState {
+    preview: ImportPreview;
+    target?: string;
+    title: string;
+    createdId?: string;
+    step: 'create' | 'sort' | 'add' | 'done';
+    writing: boolean;
+}
+
+// 当前页面独占此对象。只在相应写入成功后推进步骤，重试不重复建单。
+export async function commitImport(
+    state: ImportState,
+    token: Activation,
+): Promise<AddMusicResult> {
+    if (state.writing || state.step === 'done')
+        throw new Error('Already submitted');
+    state.writing = true;
+    try {
+        if (state.step === 'create') {
+            pluginManager.ui.requireCurrent(token);
+            state.createdId = await playlist.createLocalPlaylist({
+                title: state.title.trim(),
+            });
+            state.step = 'sort';
+        }
+        const id = state.target ?? state.createdId;
+        if (!id) throw new Error('Missing target');
+        if (state.step === 'sort') {
+            pluginManager.ui.requireCurrent(token);
+            await playlist.setLocalPlaylistMusicSortMode(
+                id,
+                PlaylistMusicSortMode.Manual,
+            );
+            state.step = 'add';
+        }
+        pluginManager.ui.requireCurrent(token);
+        const result = await playlist.addMusicToLocalPlaylist(
+            id,
+            state.preview.items,
+        );
+        state.step = 'done';
+        return result;
+    } finally {
+        state.writing = false;
+    }
 }

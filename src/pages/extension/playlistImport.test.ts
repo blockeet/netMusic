@@ -2,7 +2,12 @@ import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
 import { runUiRequest } from '@/widgets/extension/actions';
 
-import { previewImport, readImport } from './playlistImport';
+import {
+    commitImport,
+    type ImportState,
+    previewImport,
+    readImport,
+} from './playlistImport';
 
 import type { MusicItem } from '@/types';
 
@@ -70,4 +75,97 @@ it('distinguishesInvalidFailedAndEmpty', async () => {
         'Playlist read failed',
     );
     await expect(readImport(token, 'import', url)).resolves.toEqual([]);
+});
+
+function fresh(target?: string): ImportState {
+    return {
+        preview: previewImport([a, b, c], []),
+        title: 'Demo',
+        target,
+        step: target ? 'add' : 'create',
+        writing: false,
+    };
+}
+const create = jest.mocked(playlist.createLocalPlaylist);
+const sort = jest.mocked(playlist.setLocalPlaylistMusicSortMode);
+const add = jest.mocked(playlist.addMusicToLocalPlaylist);
+const check = jest.mocked(pluginManager.ui.requireCurrent);
+beforeEach(() => {
+    create.mockResolvedValue('new');
+    sort.mockResolvedValue(undefined);
+    add.mockResolvedValue({ added: 3, duplicates: 0, invalid: 0 });
+});
+it('preservesSourceOrder', async () => {
+    const state = fresh();
+    const first = commitImport(state, token);
+    await expect(commitImport(state, token)).rejects.toThrow(
+        'Already submitted',
+    );
+    await expect(first).resolves.toMatchObject({ added: 3 });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(sort).toHaveBeenCalledWith('new', 'manual');
+    expect(sort.mock.invocationCallOrder[0]!).toBeLessThan(
+        add.mock.invocationCallOrder[0]!,
+    );
+    expect(add).toHaveBeenCalledWith('new', [a, b, c]);
+    await expect(commitImport(state, token)).rejects.toThrow(
+        'Already submitted',
+    );
+});
+it('reusesCreatedIdAfterFailure', async () => {
+    const state = fresh();
+    sort.mockRejectedValueOnce(new Error('sort'));
+    add.mockRejectedValueOnce(new Error('add'));
+    await expect(commitImport(state, token)).rejects.toThrow('sort');
+    expect(state).toMatchObject({
+        createdId: 'new',
+        step: 'sort',
+        writing: false,
+    });
+    expect(add).not.toHaveBeenCalled();
+    await expect(commitImport(state, token)).rejects.toThrow('add');
+    expect(state.step).toBe('add');
+    await expect(commitImport(state, token)).resolves.toMatchObject({
+        added: 3,
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(sort).toHaveBeenCalledTimes(2);
+    expect(add).toHaveBeenCalledTimes(2);
+});
+it('usesActualAddedCount', async () => {
+    const state = fresh('old');
+    state.preview = previewImport([a, b, c], [b]);
+    expect(state.preview.expectedAdded).toBe(2);
+    add.mockResolvedValueOnce({
+        added: 1,
+        duplicates: 2,
+        invalid: 0,
+    }).mockResolvedValueOnce({ added: 0, duplicates: 3, invalid: 0 });
+    await expect(commitImport(state, token)).resolves.toMatchObject({
+        added: 1,
+    });
+    await expect(commitImport(fresh('old'), token)).resolves.toMatchObject({
+        added: 0,
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(sort).not.toHaveBeenCalled();
+});
+it('stopsBeforeEachWriteOnRevocation', async () => {
+    check
+        .mockImplementationOnce(() => ({} as never))
+        .mockImplementationOnce(() => {
+            throw new Error('stale');
+        });
+    await expect(commitImport(fresh(), token)).rejects.toThrow('stale');
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(sort).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
+});
+it('canRetryCreation', async () => {
+    const state = fresh();
+    create.mockRejectedValueOnce(new Error('create'));
+    await expect(commitImport(state, token)).rejects.toThrow('create');
+    expect(state.createdId).toBeUndefined();
+    await commitImport(state, token);
+    expect(create).toHaveBeenCalledTimes(2);
 });

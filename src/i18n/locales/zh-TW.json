@@ -1,5 +1,13 @@
 {
     "extension": {
+        "confirm": "確認匯入",
+        "retry": "重試未完成的步驟",
+        "added": "實際新增 {added} 首。",
+        "again": "繼續匯入",
+        "createFailed": "建立歌單失敗，請重試。",
+        "sortFailed": "歌單已建立，設定排序失敗。重試會使用已建歌單。",
+        "createdAddFailed": "歌單已建立，加入歌曲失敗。重試會使用已建歌單。",
+        "addFailed": "加入歌曲失敗，請重試或更換目標。",
         "link": "歌單分享連結",
         "preview": "讀取歌單",
         "destination": "選擇目標歌單",

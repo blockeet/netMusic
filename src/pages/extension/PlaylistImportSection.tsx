@@ -15,6 +15,8 @@ import { space } from '@/design';
 import { useT } from '@/i18n';
 
 import {
+    commitImport,
+    type ImportState,
     InvalidLink,
     previewImport,
     readImport,
@@ -37,6 +39,10 @@ export function PlaylistImportSection({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const request = useRef(0);
+    const pending = useRef<ImportState | undefined>(undefined);
+    const [added, setAdded] = useState<number>();
+    const [writing, setWriting] = useState(false);
+    const created = !!pending.current?.createdId;
     useEffect(
         () => () => {
             request.current++;
@@ -47,6 +53,8 @@ export function PlaylistImportSection({
         request.current === seq && pluginManager.ui.isCurrent(token);
 
     function cancel() {
+        pending.current = undefined;
+        setAdded(undefined);
         request.current++;
         setPreview(undefined);
         setTarget(undefined);
@@ -55,6 +63,7 @@ export function PlaylistImportSection({
     }
     async function load(id?: string) {
         const seq = ++request.current;
+        pending.current = undefined;
         setBusy(true);
         setError('');
         try {
@@ -91,6 +100,53 @@ export function PlaylistImportSection({
         }
     }
 
+    async function confirm() {
+        if (!preview || busy || pending.current?.writing) return;
+        const state: ImportState = pending.current ?? {
+            preview,
+            target,
+            title,
+            writing: false,
+            step: target ? 'add' : 'create',
+        };
+        pending.current = state;
+        const seq = ++request.current;
+        setWriting(true);
+        setError('');
+        try {
+            const result = await commitImport(state, token);
+            if (current(seq)) setAdded(result.added);
+        } catch (cause) {
+            if (!current(seq)) return;
+            console.warn(
+                '[plugin]',
+                token.platform,
+                'importPlaylist',
+                state.step,
+                cause instanceof TypeError ? 'type' : 'write-failed',
+            );
+            setError(
+                t(
+                    state.step === 'create'
+                        ? 'extension.createFailed'
+                        : state.step === 'sort'
+                        ? 'extension.sortFailed'
+                        : state.createdId
+                        ? 'extension.createdAddFailed'
+                        : 'extension.addFailed',
+                ),
+            );
+        } finally {
+            if (current(seq)) setWriting(false);
+        }
+    }
+    if (added !== undefined)
+        return (
+            <View style={styles.section}>
+                <Text>{t('extension.added', { added })}</Text>
+                <Button onPress={cancel}>{t('extension.again')}</Button>
+            </View>
+        );
     return (
         <View style={styles.section}>
             {!preview ? (
@@ -118,13 +174,16 @@ export function PlaylistImportSection({
                     <PanelRow
                         selected={!target}
                         label={t('addToPlaylistPanel.createNew')}
-                        disabled={busy}
+                        disabled={busy || writing || created}
                         onPress={() => load()}
                     />
-                    {!target ? (
+                    {!target && !created && !writing ? (
                         <Input
                             value={title}
-                            onChangeText={setTitle}
+                            onChangeText={value => {
+                                pending.current = undefined;
+                                setTitle(value);
+                            }}
                             maxLength={LOCAL_PLAYLIST_TITLE_MAX_LENGTH}
                             placeholder={t('extension.title')}
                             accessibilityLabel={t('extension.title')}
@@ -139,10 +198,13 @@ export function PlaylistImportSection({
                                     : p.title
                             }
                             selected={target === p.id}
-                            disabled={busy}
+                            disabled={busy || writing || created}
                             onPress={() => load(p.id)}
                         />
                     ))}
+                    {created || (!target && writing) ? (
+                        <Text>{title}</Text>
+                    ) : null}
                     <Text>
                         {t('extension.counts', {
                             received: preview.received,
@@ -153,8 +215,19 @@ export function PlaylistImportSection({
                 </>
             )}
             {error ? <Text color="danger">{error}</Text> : null}
+            {preview ? (
+                <Button
+                    disabled={busy || writing || (!target && !title.trim())}
+                    loading={writing}
+                    onPress={confirm}
+                >
+                    {pending.current && error
+                        ? t('extension.retry')
+                        : t('extension.confirm')}
+                </Button>
+            ) : null}
             {preview || busy ? (
-                <Button variant="outline" onPress={cancel}>
+                <Button disabled={writing} variant="outline" onPress={cancel}>
                     {t('common.cancel')}
                 </Button>
             ) : null}
