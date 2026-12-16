@@ -4,6 +4,7 @@
  */
 import axios from 'axios';
 
+import { exampleSource } from './__fixtures__/extension';
 import { createLegacyAdapter } from './legacyCompat';
 import { buildMethods } from './methods';
 import { compile, createSandboxEnv } from './sandbox';
@@ -57,6 +58,19 @@ function methodsOf(definition: Record<string, unknown>, legacy: boolean) {
 
 afterEach(() => {
     jest.restoreAllMocks();
+});
+
+it('通过真实归口保留示例歌单顺序，异常结果不当作空歌单', async () => {
+    const { definition } = compile(
+        exampleSource,
+        createSandboxEnv(() => ({})),
+    );
+    const request = (source: Record<string, unknown>) =>
+        methodsOf(source, false).importPlaylist('https://example.org/playlist');
+    const items = await request({ ...definition });
+    expect(items?.map(item => item.id)).toEqual(['A', 'B', 'C']);
+    expect(items?.every(item => item.platform === 'p')).toBe(true);
+    expect(await request({ importPlaylist: () => ({}) })).toBeNull();
 });
 
 describe('env.capabilities', () => {

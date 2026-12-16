@@ -1,5 +1,13 @@
 {
     "extension": {
+        "link": "Playlist link",
+        "preview": "Preview playlist",
+        "destination": "Choose a playlist",
+        "title": "New playlist name",
+        "invalidLink": "Check the playlist link.",
+        "readFailed": "Could not read the playlist. Try again.",
+        "noTracks": "No tracks to import",
+        "counts": "Received {received} · Already in playlist {existing} · Expected additions {added}",
         "trust": "Plugins run in the same JavaScript runtime as the app, even when plugin pages are off. Only install plugins you trust.",
         "visit": "Open external website?",
         "failed": "Operation failed. Retry or go back.",

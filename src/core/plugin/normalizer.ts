@@ -457,7 +457,7 @@ export const methodNormalizers: {
     },
     importPlaylist: {
         normalizeResult: (result, platform) =>
-            result
+            Array.isArray(result)
                 ? normalizeMediaItems<MusicItem>(result, platform) ?? null
                 : null,
         defaultResult: () => null,

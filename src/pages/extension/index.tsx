@@ -22,6 +22,8 @@ import { useUiRegistry } from '@/widgets/extension/ExtensionSection';
 import { MusicBar } from '@/widgets/MusicBar';
 import { MusicRow } from '@/widgets/MusicRow';
 
+import { PlaylistImportSection } from './PlaylistImportSection';
+
 import type { ArtistItem, MusicItem } from '@/types';
 
 export type ExtensionParams = { platform: string; pageId: string };
@@ -195,7 +197,13 @@ function PageContent({ page }: { page: Page }) {
                     case 'mediaList':
                         return <View key={i}>{music}</View>;
                     case 'playlistImport':
-                        return null;
+                        return (
+                            <PlaylistImportSection
+                                key={i}
+                                token={token}
+                                pageId={id}
+                            />
+                        );
                 }
             })}
         </ScrollView>

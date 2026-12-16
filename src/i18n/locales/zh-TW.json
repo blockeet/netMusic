@@ -1,5 +1,13 @@
 {
     "extension": {
+        "link": "歌單分享連結",
+        "preview": "讀取歌單",
+        "destination": "選擇目標歌單",
+        "title": "新歌單名稱",
+        "invalidLink": "請檢查歌單連結。",
+        "readFailed": "歌單讀取失敗，請重試。",
+        "noTracks": "沒有可匯入的曲目",
+        "counts": "收到 {received} 首，目標已有 {existing} 首，預計新增 {added} 首。",
         "trust": "插件與應用在同一 JavaScript 環境中執行，即使停用插件頁面，插件程式碼仍可執行。請只安裝可信來源的插件。",
         "visit": "開啟外部網站？",
         "failed": "操作失敗，請重試或返回。",
