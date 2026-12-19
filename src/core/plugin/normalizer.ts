@@ -3,6 +3,7 @@
  * 只做「规范化」：platform 盖章 / 默认值 / sheet 出站归一 / 结果整形；缓存·重试·mediaMeta·本地歌词一律包在归口外（core/player·lyric·mediaMeta）
  */
 import { isFiniteNumber, isNonEmptyString, isRecord } from '@/utils/guards';
+import { normalizeMediaSource } from '@/utils/recording';
 
 import type { PluginMethods } from './types';
 import type {
@@ -10,6 +11,7 @@ import type {
     ArtistMediaType,
     Comment,
     MediaType,
+    MediaSource,
     MusicItem,
     PaginationResponse,
     PlaylistGroup,
@@ -26,6 +28,24 @@ import type {
 
 /** 插件 DTO 内部字段标记（'$'）：app 侧内部态历史挂此 key，wire 冻结值；插件输出里若混入一律剥掉，保快照干净 */
 const INTERNAL_KEY = '$';
+
+/** 与页面声明独立读取，不执行插件在可选声明上定义的 getter。 */
+export function sourceOptions(definition: PluginDefinition) {
+    const options = Object.getOwnPropertyDescriptor(
+        definition,
+        'netMusic',
+    )?.value;
+    if (!isRecord(options)) return {};
+    const flags: Pick<
+        NonNullable<PluginDefinition['netMusic']>,
+        'allowSimilarFallback' | 'dynamicResource'
+    > = {};
+    for (const key of ['allowSimilarFallback', 'dynamicResource'] as const) {
+        const value = Object.getOwnPropertyDescriptor(options, key)?.value;
+        if (typeof value === 'boolean') flags[key] = value;
+    }
+    return flags;
+}
 
 /** 单个媒体项归一：返新对象、剥内部字段、强制盖 owning 插件的 platform（身份必须与返回它的插件一致） */
 export function normalizeMediaItem<T extends object>(
@@ -324,6 +344,8 @@ export const methodNormalizers: {
             ({ isEnd: true, data: [] } satisfies SearchResult<MediaType>),
     },
     getMediaSource: {
+        normalizeResult: result =>
+            result == null ? null : normalizeMediaSource(result as MediaSource),
         defaultResult: () => null,
     },
     getMusicInfo: {

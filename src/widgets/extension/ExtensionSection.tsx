@@ -6,7 +6,7 @@ import { Linking } from 'react-native';
 import { showToast } from '@/components/overlay';
 import { PanelRow } from '@/components/ui/PanelRow';
 import { Section } from '@/components/ui/Section';
-import { player } from '@/core/player';
+import { player, useCurrentSourceInfo } from '@/core/player';
 import {
     pluginManager,
     pluginQueryKey,
@@ -17,7 +17,7 @@ import { useT } from '@/i18n';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { showPluginVariablesPanel } from '@/widgets/overlays/PluginVariablesPanel';
 
-import { dispatchUiAction } from './actions';
+import { dispatchUiAction, activePublicLink } from './actions';
 
 export function useUiRegistry() {
     const registry = pluginManager.ui;
@@ -65,16 +65,26 @@ export function useExtensionEntries(
     track?: { platform: string; id: unknown } | null,
 ) {
     const registry = useUiRegistry();
+    const source = useCurrentSourceInfo();
     const navigation = useNavigation();
     const edit = useEditVariables();
     const t = useT();
     return registry
         .entriesFor(slot)
         .filter(({ action, token }) => {
-            if (slot === 'player.actions' && track?.platform !== token.platform)
+            if (action.type === 'openPublicUrl')
+                return !!activePublicLink(
+                    token.platform,
+                    track?.platform,
+                    source,
+                    source?.slotId,
+                );
+            if (
+                slot === 'player.actions' &&
+                track?.platform !== token.platform &&
+                source?.sourcePlatform !== token.platform
+            )
                 return false;
-            // M2 接入当前播放槽之前，没有可供宿主确认的原视频地址。
-            if (action.type === 'openPublicUrl') return false;
             return (
                 action.type !== 'openVariables' ||
                 !!pluginManager.getByPlatform(token.platform)?.userVariables
@@ -91,11 +101,19 @@ export function useExtensionEntries(
                     if (
                         !live ||
                         live.id !== track?.id ||
-                        live.platform !== token.platform
+                        live.platform !== track?.platform ||
+                        player.getCurrentSourceInfo()?.slotId !== source?.slotId
                     )
                         return;
                 }
                 void dispatchUiAction(token, action, {
+                    publicLink: () =>
+                        activePublicLink(
+                            token.platform,
+                            player.getCurrentMusic()?.platform,
+                            player.getCurrentSourceInfo(),
+                            source?.slotId,
+                        ),
                     openPage: (platform, pageId) =>
                         navigation.navigate('ExtensionPage', {
                             platform,

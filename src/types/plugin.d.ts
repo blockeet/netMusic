@@ -104,7 +104,11 @@ export interface RecommendSheetTagsResult {
  */
 export interface PluginDefinition {
     /** 可选的宿主扩展。插件输入在安装时分项校验。 */
-    netMusic?: { ui?: unknown };
+    netMusic?: {
+        ui?: unknown;
+        allowSimilarFallback?: boolean;
+        dynamicResource?: boolean;
+    };
     platform: string;
     version?: string;
     appVersion?: string;

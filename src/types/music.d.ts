@@ -4,8 +4,19 @@ import type { MediaBase } from './media';
 /** 音质档位 */
 export type QualityKey = 'low' | 'standard' | 'high' | 'super';
 
+/** 实际录音的测量值。相对增益与参考响度须配对使用。 */
+export interface Loudness {
+    lufs?: number;
+    truePeakDb?: number;
+    gainDb?: number;
+    referenceLufs?: number;
+    peak?: number;
+}
+
 /** 单音质音源（getMediaSource 返回 / MusicItem.source 内嵌） */
 export interface MediaSource {
+    netMusic?: { resourceId?: string; publicUrl?: string };
+    loudness?: Loudness;
     url?: string;
     headers?: Record<string, string>;
     userAgent?: string;

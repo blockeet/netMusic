@@ -7,7 +7,18 @@ import type {
     PlaybackState,
     Progress,
 } from '@/native/audioEngine';
-import type { MediaRef, MusicItem, QualityKey } from '@/types';
+import type { Loudness, MediaRef, MusicItem, QualityKey } from '@/types';
+
+/** 当前槽可公开的信息，不暴露流地址和请求头。 */
+export interface CurrentSourceInfo {
+    slotId: number;
+    sourcePlatform: string;
+    quality: QualityKey;
+    resourceId?: string;
+    publicUrl?: string;
+    loudness?: Loudness;
+    appliedDb: number;
+}
 
 /**
  * 循环模式
@@ -155,6 +166,7 @@ export interface IPlayer {
 
     /** ref 是否为当前曲（按 platform + id） */
     isCurrent(ref: MediaRef): boolean;
+    getCurrentSourceInfo(): CurrentSourceInfo | null;
     /** 当前曲快照（供晚订阅者取初值） */
     getCurrentMusic(): MusicItem | null;
     /** 当前播放进度快照（position / duration / buffered，单位秒） */

@@ -162,6 +162,7 @@ function makeController(
         getPreferredQuality: () => 'standard',
         stopOnError: () => false,
         onCurrentChange: jest.fn(),
+        onSourceChange: jest.fn(),
         onPlaybackStarted: jest.fn(),
         onEmbeddedArtwork: jest.fn(),
         onStateChange: jest.fn(),
@@ -665,6 +666,45 @@ describe('SlotController · 连续失败的节奏', () => {
     });
 });
 
+it('publishes only current metadata through preload, promotion and reset', async () => {
+    const { controller, hooks } = makeController(RepeatMode.Queue, {
+        resolve: async item => ({
+            ok: true,
+            source: {
+                source: { url: 'https://cdn/signed' },
+                streamType: StreamType.Progressive,
+                quality: 'standard',
+                sourcePlatform: 'parser',
+                resourceId: item.id,
+            },
+        }),
+    });
+    await controller.setup();
+    await controller.play(A);
+    const { item, next } = lastSetAudio();
+    const pull = capturedResolveSource();
+    await pull(item);
+    await pull(next!);
+    expect(hooks.onSourceChange).toHaveBeenLastCalledWith({
+        slotId: item.slotId,
+        sourcePlatform: 'parser',
+        resourceId: A.id,
+        quality: 'standard',
+        appliedDb: 0,
+    });
+    capturedAudioEnd()(item, next!);
+    await flush();
+    expect(hooks.onSourceChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ slotId: next!.slotId, resourceId: B.id }),
+    );
+    await controller.play(A);
+    expect(hooks.onSourceChange).toHaveBeenLastCalledWith(null);
+    expect(await pull(item)).toBeNull();
+    await pull(lastSetAudio().item);
+    await controller.reset();
+    expect(hooks.onSourceChange).toHaveBeenLastCalledWith(null);
+});
+
 const okSource = {
     source: { url: 'https://cdn/x.mp3' },
     streamType: 'progressive',
@@ -972,6 +1012,7 @@ describe('SlotController · 本次首选文件', () => {
                     source: { url: `file:///scanned/${item.id}.mp3` },
                     streamType: StreamType.Progressive,
                     quality: 'standard' as const,
+                    sourcePlatform: 'demo',
                 },
             }));
             const { controller } = makeController(
@@ -1021,6 +1062,7 @@ describe('SlotController · 本次首选文件', () => {
                 source: { url: 'file:///music/a.flac' },
                 streamType: 'progressive' as never,
                 quality: 'standard' as const,
+                sourcePlatform: 'demo',
             },
         }));
         const { controller } = makeController(RepeatMode.Queue, { resolve });
@@ -1050,6 +1092,7 @@ describe('SlotController · 本次首选文件', () => {
                 source: { url: 'file:///music/a.flac' },
                 streamType: 'progressive' as never,
                 quality: 'standard' as const,
+                sourcePlatform: 'demo',
             },
         }));
         const { controller } = makeController(RepeatMode.Queue, { resolve });
@@ -1077,6 +1120,7 @@ describe('SlotController · 本次首选文件', () => {
                 source: { url: 'https://example.invalid/a.mp3' },
                 streamType: 'progressive' as never,
                 quality: 'standard' as const,
+                sourcePlatform: 'demo',
             },
         }));
         const { controller } = makeController(RepeatMode.Queue, { resolve });
@@ -1662,6 +1706,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
                 source: { url: 'https://cdn/a.m3u8' },
                 streamType: StreamType.Hls,
                 quality: 'standard' as const,
+                sourcePlatform: 'demo',
             },
         }));
         const { controller } = makeController(RepeatMode.Queue, { resolve });
@@ -2011,6 +2056,7 @@ describe('SlotController · 字节缓存键', () => {
                 source: { url: 'https://cdn/a.mp3' },
                 streamType: StreamType.Progressive,
                 quality: 'high' as const,
+                sourcePlatform: 'demo',
                 approximate,
             },
         }));

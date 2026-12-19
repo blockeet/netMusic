@@ -21,6 +21,8 @@ import { SourceCache } from './sourceCache';
 import { SourceResolver } from './sourceResolver';
 import {
     getPlaybackState as readPlaybackState,
+    getCurrentSourceInfo,
+    setCurrentSourceInfo,
     getProgress as readProgress,
     setCurrentMusic as publishCurrentMusic,
     setPlaybackRate as publishPlaybackRate,
@@ -132,6 +134,7 @@ export class Player implements IPlayer {
                 getPreferredQuality: () => this.#preferredQuality,
                 stopOnError: () =>
                     this.#config.get('basic.autoStopWhenError') ?? false,
+                onSourceChange: setCurrentSourceInfo,
                 onCurrentChange: this.#handleCurrentChange,
                 onPlaybackStarted: this.#handlePlaybackStarted,
                 onEmbeddedArtwork: this.#handleEmbeddedArtwork,
@@ -472,6 +475,7 @@ export class Player implements IPlayer {
             : false;
     }
 
+    getCurrentSourceInfo = getCurrentSourceInfo;
     getCurrentMusic(): MusicItem | null {
         return this.#currentMusic;
     }
@@ -906,6 +910,7 @@ export function providePlayer(instance: IPlayer): void {
 export { PlaybackState } from '@/native/audioEngine';
 export { RepeatMode } from './types';
 export type {
+    CurrentSourceInfo,
     ControllerLoadRequest,
     ControllerLoadResult,
     IPlayer,
@@ -917,6 +922,7 @@ export type {
 export {
     useCanSkipInQueue,
     useCurrentMusic,
+    useCurrentSourceInfo,
     useDuration,
     useHasCurrentMusic,
     useIsCurrentMusic,

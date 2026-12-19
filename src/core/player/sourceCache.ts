@@ -1,14 +1,24 @@
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
+import { isRecord } from '@/utils/guards';
 import { isQualityKey } from '@/utils/media';
+import {
+    normalizeLoudness,
+    publicRecordingUrl,
+    validResourceId,
+} from '@/utils/recording';
 
 import type { AudioSource, StreamType } from '@/native/audioEngine';
-import type { MediaRef, QualityKey } from '@/types';
+import type { Loudness, MediaRef, QualityKey } from '@/types';
 
 /**
  * 一次成功解析的结果：可播音源 + 检测出的流类型 + 实际命中的音质
  * streamType 让 core/player 建 AudioItem 时填对（hls/dash 不用等播放失败再学）
  */
 export interface ResolvedSource {
+    sourcePlatform: string;
+    resourceId?: string;
+    publicUrl?: string;
+    loudness?: Loudness;
     source: AudioSource;
     streamType: StreamType;
     quality: QualityKey;
@@ -45,9 +55,9 @@ const PERMANENT_MS = Number.MAX_SAFE_INTEGER;
 
 /**
  * 落盘条目的格式版本：持久化的条目都是精确结果（不精确的不落盘），
- * 不带此版本的旧条目可能是音质回退 / 相似歌的结果，水合时丢弃重新解析
+ * 旧版条目缺少解析插件身份，水合时丢弃重新解析
  */
-const ENTRY_FORMAT = 2;
+const ENTRY_FORMAT = 3;
 
 /** 缓存 MMKV store id（TODO 待 infra 支持后迁到可再生、不外露的内部 cache 路径） */
 const CACHE_STORE_ID = 'Cache.MediaSource';
@@ -72,24 +82,18 @@ function computeMaxAgeMs(maxAge: number | undefined): number {
 }
 
 /** 一条缓存：源 + 类型 + 命中音质 + 写入时刻 + 过期时长（类型另存 #streamTypes 供建槽，不随源过期丢） */
-interface CacheEntry {
-    source: AudioSource;
-    streamType: StreamType;
-    quality: QualityKey;
+interface CacheEntry extends ResolvedSource {
     resolvedAt: number;
     maxAgeMs: number;
     /** 格式版本，见 ENTRY_FORMAT */
     format: number;
-    /** 只存在于内存条目（不精确的结果不落盘） */
-    approximate?: boolean;
 }
 
 /** 合法的 streamType 字符串（防落盘数据被篡改成非法枚举）；音质校验走 utils 的 isQualityKey */
 const VALID_STREAM_TYPES = new Set<string>(['progressive', 'hls', 'dash']);
 
 /** 源是否带鉴权类 header（Authorization / Cookie）——这类不落盘，避免凭证明文持久化 */
-function hasSensitiveHeaders(source: AudioSource): boolean {
-    const headers = source.headers;
+function hasSensitiveHeaders(headers: object | undefined): boolean {
     if (!headers) {
         return false;
     }
@@ -117,8 +121,24 @@ function isValidEntry(value: unknown): value is CacheEntry {
             return false;
         }
     }
+    if (e.loudness !== undefined) {
+        const clean = normalizeLoudness(e.loudness);
+        if (
+            !clean ||
+            !isRecord(e.loudness) ||
+            Object.keys(e.loudness).length !== Object.keys(clean).length
+        )
+            return false;
+    }
     return (
         e.format === ENTRY_FORMAT &&
+        typeof e.sourcePlatform === 'string' &&
+        !!e.sourcePlatform.trim() &&
+        (e.resourceId === undefined || validResourceId(e.resourceId)) &&
+        (e.publicUrl === undefined ||
+            publicRecordingUrl(e.publicUrl, source.url) === e.publicUrl) &&
+        e.approximate === undefined &&
+        !hasSensitiveHeaders(source.headers) &&
         Number.isFinite(e.resolvedAt) &&
         Number.isFinite(e.maxAgeMs) &&
         (e.maxAgeMs as number) > 0 &&
@@ -160,6 +180,10 @@ export class SourceCache {
         this.rememberStreamType(cacheKey, entry.streamType);
         return {
             source: entry.source,
+            sourcePlatform: entry.sourcePlatform,
+            resourceId: entry.resourceId,
+            publicUrl: entry.publicUrl,
+            loudness: entry.loudness,
             streamType: entry.streamType,
             quality: entry.quality,
             ...(entry.approximate ? { approximate: true } : {}),
@@ -276,17 +300,17 @@ export class SourceCache {
             return;
         }
         const entry: CacheEntry = {
-            source: resolved.source,
-            streamType: resolved.streamType,
-            quality: resolved.quality,
+            ...resolved,
             resolvedAt: Date.now(),
             maxAgeMs,
             format: ENTRY_FORMAT,
-            ...(resolved.approximate ? { approximate: true } : {}),
         };
         this.#entries.delete(cacheKey);
         this.#entries.set(cacheKey, entry);
-        if (!resolved.approximate && !hasSensitiveHeaders(entry.source)) {
+        if (
+            !resolved.approximate &&
+            !hasSensitiveHeaders(entry.source.headers)
+        ) {
             // 落盘失败不能牽连播放：吞掉持久化异常，内存缓存照常
             try {
                 setObject(this.#mmkv, cacheKey, entry);

@@ -224,11 +224,19 @@ it('安装时保存 UI 元数据，声明错误仍保留音源', async () => {
         'https://ex/p.js': JSON.stringify({
             platform: 'p',
             version: '1.0.0',
-            netMusic: { ui: { version: 2 } },
+            netMusic: {
+                ui: { version: 2 },
+                allowSimilarFallback: false,
+                dynamicResource: true,
+            },
         }),
     });
     const [result] = await manager.installFromUrl('https://ex/p.js');
     expect(result?.ok).toBe(true);
+    expect(manager.getByPlatform('p')).toMatchObject({
+        allowSimilarFallback: false,
+        dynamicResource: true,
+    });
     expect(manager.getByPlatform('p')?.ui).toEqual({
         kind: 'invalid',
         reason: 'version',

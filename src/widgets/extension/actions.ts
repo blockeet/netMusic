@@ -1,9 +1,8 @@
-import { URL } from 'react-native-url-polyfill';
-
 import { pluginManager, type Activation, type UiAction } from '@/core/plugin';
 import { withTimeout } from '@/infra/timer';
-import { normalizeHttpUrl } from '@/utils/url';
+import { publicTarget } from '@/utils/url';
 
+import type { CurrentSourceInfo } from '@/core/player';
 import type { MusicItem, ArtistItem } from '@/types';
 
 interface ActionHost {
@@ -14,11 +13,22 @@ interface ActionHost {
     // M2 由当前播放槽提供。页面声明本身无权传入地址。
     publicLink?(): { url: string; track: string } | undefined;
 }
-export function publicTarget(raw?: string) {
-    const href = raw && normalizeHttpUrl(raw);
-    if (!href?.startsWith('https://')) return undefined;
-    const parsed = new URL(href);
-    return parsed.username || parsed.password ? undefined : parsed;
+export { publicTarget };
+
+export function activePublicLink(
+    platform: string,
+    ownerPlatform: string | undefined,
+    source: CurrentSourceInfo | null,
+    expectedSlot: number | undefined,
+) {
+    if (
+        !ownerPlatform ||
+        !source?.publicUrl ||
+        source.slotId !== expectedSlot ||
+        (platform !== ownerPlatform && platform !== source.sourcePlatform)
+    )
+        return undefined;
+    return { url: source.publicUrl, track: String(source.slotId) };
 }
 
 function owner(token: Activation) {

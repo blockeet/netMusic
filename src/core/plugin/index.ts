@@ -17,6 +17,7 @@ import { checkAppVersion, createLegacyAdapter } from './legacyCompat';
 import { localPlugin } from './localPlugin';
 import { readLocalSource } from './localSource';
 import { PluginMeta } from './meta';
+import { sourceOptions } from './normalizer';
 import { PluginImpl } from './plugin';
 import { compile, createSandboxEnv } from './sandbox';
 import { sourcePluginOf } from './sourcePlugin';
@@ -1176,6 +1177,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             hash,
             version: definition.version,
             ui: installedUi(definition, supportedMethods),
+            ...sourceOptions(definition),
             author: definition.author,
             description: definition.description,
             ...withoutUndefined(sourceMeta),

@@ -20,6 +20,7 @@ import { sourceCacheKey, type SourceCache } from './sourceCache';
 import {
     RepeatMode,
     type ControllerLoadResult,
+    type CurrentSourceInfo,
     type PlayerError,
     type PlayOptions,
 } from './types';
@@ -41,6 +42,7 @@ type Intent = 'playing' | 'paused' | 'stopped';
 
 /** 槽记账：load occurrence 号 + 瘦 AudioItem + 完整 MusicItem + 音质 */
 interface Slot {
+    info?: CurrentSourceInfo;
     slotId: number;
     cacheKey: string;
     audioItem: AudioItem;
@@ -56,6 +58,7 @@ export interface SlotHooks {
     getPreferredQuality(): QualityKey;
     /** 出错策略：true=停在本曲、false=跳下一首（读 config.basic.autoStopWhenError） */
     stopOnError(): boolean;
+    onSourceChange(info: CurrentSourceInfo | null): void;
     /** 当前曲身份变化（含 null=停止 / 清空） */
     onCurrentChange(item: MusicItem | null): void;
     /** 一首歌真正开始播放（history 记这个；native onStarted 驱动、按 slotId occurrence 去重） */
@@ -125,6 +128,11 @@ export class SlotController {
         this.#cache = deps.cache;
         this.#queue = deps.queue;
         this.#hooks = deps.hooks;
+    }
+
+    #selectSlot(slot: Slot | null): void {
+        this.#current = slot;
+        this.#hooks.onSourceChange(slot?.info ?? null);
     }
 
     /** 初始化引擎 + 编织 resolver + 订阅事件（幂等由 Player 保证只调一次） */
@@ -243,7 +251,7 @@ export class SlotController {
                     this.#hooks.getPreferredQuality(),
                     this.#current.preferredLocalPath,
                 );
-                this.#current = rebuilt;
+                this.#selectSlot(rebuilt);
                 this.#next = this.#nextSlotFor(rebuilt.item);
                 try {
                     await audioEngine.setAudio(
@@ -252,7 +260,7 @@ export class SlotController {
                         this.#nextForNative(),
                     );
                 } catch (e) {
-                    this.#current = prevCurrent;
+                    this.#selectSlot(prevCurrent);
                     this.#next = prevNext;
                     this.#intent = 'stopped';
                     throw e;
@@ -378,7 +386,7 @@ export class SlotController {
         return this.#reconcile(async () => {
             this.#onUserCommand();
             this.#intent = 'stopped';
-            this.#current = null;
+            this.#selectSlot(null);
             this.#next = null;
             // 清场后不会再有曲终事件，标志留着就永远消费不掉
             this.#commitPauseAfterCurrent(false);
@@ -432,13 +440,12 @@ export class SlotController {
                 preferredLocalPath: match.slot.preferredLocalPath,
             },
         );
-        if (this.#disposed) {
-            return null;
-        }
+        const live = this.#slotBySlotId(audioItem.slotId);
+        if (this.#disposed || !live || live.slot !== match.slot) return null;
         if (!outcome.ok) {
             if (outcome.reason === 'cellularBlocked') {
                 this.#onCellularBlocked(match.slot.slotId);
-            } else if (match.which === 'next') {
+            } else if (live.which === 'next') {
                 this.#rememberSlot(
                     this.#prefetchFailedSlots,
                     match.slot.slotId,
@@ -451,9 +458,22 @@ export class SlotController {
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (resolved.streamType !== builtType) {
             // 类型不符：主动重发该槽用正确类型重建（新 slotId）；本次(旧 slotId)返 null、其错误按 slotId 自动忽略
-            this.#reissueStreamType(match.which, match.slot.slotId);
+            this.#reissueStreamType(live.which, match.slot.slotId);
             return null;
         }
+        const { sourcePlatform, quality, resourceId, publicUrl, loudness } =
+            resolved;
+        live.slot.info = {
+            slotId: live.slot.slotId,
+            sourcePlatform,
+            quality,
+            resourceId,
+            publicUrl,
+            loudness,
+            appliedDb: 0,
+        };
+        if (live.which === 'current')
+            this.#hooks.onSourceChange(live.slot.info);
         // 实际资源与槽的 cacheKey 不精确对应：告诉原生别按 cacheKey 分桶，免得不同文件的字节拼进同一桶
         return resolved.approximate
             ? { ...resolved.source, cacheByKey: false }
@@ -572,7 +592,7 @@ export class SlotController {
     async #commitRebuild(rebuilt: Slot, next: Slot | null): Promise<void> {
         const prevCurrent = this.#current;
         const prevNext = this.#next;
-        this.#current = rebuilt;
+        this.#selectSlot(rebuilt);
         this.#next = next;
         try {
             await audioEngine.setAudio(
@@ -583,7 +603,7 @@ export class SlotController {
             );
         } catch (e) {
             // 回滚账本：否则旧槽事件因 slotId 不匹配被丢、新槽又从未生效
-            this.#current = prevCurrent;
+            this.#selectSlot(prevCurrent);
             this.#next = prevNext;
             if (isStoppedRejection(e)) {
                 this.#intent = 'stopped';
@@ -637,7 +657,7 @@ export class SlotController {
             preferredLocalPath,
         );
         const next = this.#nextSlotFor(item);
-        this.#current = current;
+        this.#selectSlot(current);
         this.#next = next;
         this.#intent = intent;
         try {
@@ -649,7 +669,7 @@ export class SlotController {
             );
         } catch (e) {
             // 桥 reject（malformed 等）→ 回滚账本，UI / native 仍指旧曲
-            this.#current = prevCurrent;
+            this.#selectSlot(prevCurrent);
             this.#next = prevNext;
             this.#intent = isStoppedRejection(e) ? 'stopped' : prevIntent;
             return { status: 'failed' };
@@ -679,7 +699,7 @@ export class SlotController {
                     pauseAfterCurrent ? 'paused' : 'playing',
                 );
             } else {
-                this.#current = null;
+                this.#selectSlot(null);
                 this.#next = null;
                 this.#intent = 'stopped';
                 this.#hooks.onCurrentChange(null);
@@ -691,7 +711,7 @@ export class SlotController {
             this.#next && this.#next.slotId === promoted.slotId
                 ? this.#next
                 : this.#adopt(promoted);
-        this.#current = current;
+        this.#selectSlot(current);
         this.#next = this.#nextSlotFor(current.item);
         // native 已晋升，current 是既成事实；补 next 失败只退化为曲尾重载，不能阻断 current 发布
         this.#hooks.onCurrentChange(current.item);
@@ -745,7 +765,7 @@ export class SlotController {
         const prevIntent = this.#intent;
         // 用户主动切到它：原生会按这个身份重新加载（被拦时撤过暖槽），此前的流量拦截记录作废
         this.#cellularBlockedSlots.delete(promoted.slotId);
-        this.#current = promoted;
+        this.#selectSlot(promoted);
         this.#intent = 'playing';
         this.#next = this.#nextSlotFor(promoted.item);
         try {
@@ -755,7 +775,7 @@ export class SlotController {
                 this.#nextForNative(),
             );
         } catch {
-            this.#current = prevCurrent;
+            this.#selectSlot(prevCurrent);
             this.#next = prevNext;
             this.#intent = prevIntent;
             return;

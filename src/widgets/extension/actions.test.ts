@@ -1,6 +1,11 @@
 import { pluginManager, type Activation, type UiAction } from '@/core/plugin';
 
-import { dispatchUiAction, publicTarget, runUiRequest } from './actions';
+import {
+    activePublicLink,
+    dispatchUiAction,
+    publicTarget,
+    runUiRequest,
+} from './actions';
 
 jest.mock('@/core/plugin', () => ({
     pluginManager: {
@@ -124,6 +129,25 @@ it('dropsResponsesAfterUnload', async () => {
             url: 'https://test.org/',
         }),
     ).rejects.toThrow('stale');
+});
+
+it('only links a live slot for the song owner or its parser', () => {
+    const source = {
+        sourcePlatform: 'parser',
+        slotId: 4,
+        publicUrl: 'https://example.org/p2',
+        quality: 'standard' as const,
+        appliedDb: 0,
+    };
+    expect(activePublicLink('other', 'song', source, 4)).toBeUndefined();
+    expect(activePublicLink('song', 'song', null, 4)).toBeUndefined();
+    expect(activePublicLink('song', 'song', source, 3)).toBeUndefined();
+    for (const platform of ['song', 'parser']) {
+        expect(activePublicLink(platform, 'song', source, 4)).toEqual({
+            url: source.publicUrl,
+            track: '4',
+        });
+    }
 });
 
 it('requiresConfirmationAndSameTrack', async () => {

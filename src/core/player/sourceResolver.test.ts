@@ -4,9 +4,10 @@
  * 闸门夹在「本地文件」与「联网解析」之间：本地与已下载的歌照放，其余一律要花流量——
  * 包括缓存里那条早先解析出的 URL（放它同样是联网串流）
  */
+import { recording } from './__fixtures__/sourcePlugin';
+import { SourceCache } from './sourceCache';
 import { SourceResolver } from './sourceResolver';
 
-import type { SourceCache } from './sourceCache';
 import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
@@ -23,7 +24,7 @@ jest.mock('@/native/audioEngine', () => ({
 
 // sourceCache 构造即开 MMKV（ESM，Jest 不转译）；本用例用假 cache，切断这条 import 链即可
 jest.mock('@/infra/storage', () => ({
-    getOrCreateMMKV: () => ({}),
+    getOrCreateMMKV: () => ({ getAllKeys: () => [] }),
     getObject: () => undefined,
     setObject: () => true,
 }));
@@ -69,6 +70,7 @@ const item = { platform: 'demo', id: 's1', title: 't' } as MusicItem;
 
 /** 只实现闸门路径与音质回退链用得到的口；给了 plugin 时缓存假体会真跑 factory（要数的就是插件被打了几次） */
 function createResolver(over: {
+    cache?: SourceCache;
     allowCellular?: boolean;
     localPath?: string;
     localQuality?: QualityKey;
@@ -129,7 +131,7 @@ function createResolver(over: {
         pluginManager: plugins,
         mediaMeta,
         config,
-        cache,
+        cache: over.cache ?? cache,
     });
     return { resolver, resolveWith, rememberStreamType };
 }
@@ -738,6 +740,28 @@ describe('缓存键是否精确', () => {
             definition: {},
         } as unknown as Plugin;
     }
+
+    it('keepsActualTrackThroughCacheHit', async () => {
+        const getMediaSource = jest.fn().mockResolvedValue(recording());
+        const { resolver } = createResolver({
+            cache: new SourceCache(),
+            plugin: pluginWith(getMediaSource, 'parser'),
+        });
+        const first = await resolver.resolve(item, 'standard');
+        const hit = await resolver.resolve(item, 'standard');
+        expect(first).toMatchObject({
+            ok: true,
+            source: {
+                sourcePlatform: 'parser',
+                quality: 'standard',
+                resourceId: 'bilibili/BV1e2kZzLEYB/44276583563',
+                publicUrl: 'https://www.bilibili.com/video/BV1e2kZzLEYB/?p=2',
+                loudness: { lufs: -8.7, truePeakDb: 1.9 },
+            },
+        });
+        expect(hit).toEqual(first);
+        expect(getMediaSource).toHaveBeenCalledTimes(1);
+    });
 
     it('请求音质直接命中：结果精确', async () => {
         const getMediaSource = jest

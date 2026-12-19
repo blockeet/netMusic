@@ -27,6 +27,15 @@ function parseHttp(value: string): WhatwgURL | undefined {
     return parsed.host.length > 0 ? parsed : undefined;
 }
 
+/** 只允许不带凭证的 HTTPS 公开页面。 */
+export function publicTarget(raw: unknown) {
+    if (typeof raw !== 'string') return undefined;
+    const href = normalizeHttpUrl(raw);
+    if (!href?.startsWith('https://')) return undefined;
+    const parsed = new WhatwgURL(href);
+    return parsed.username || parsed.password ? undefined : parsed;
+}
+
 /**
  * 取 http(s) 地址的主机（含端口）；不是合法 http(s) 地址时 undefined
  * `host` 天然不含 `user:pass@` 部分——内嵌凭据既不该展示给用户，也不该进日志

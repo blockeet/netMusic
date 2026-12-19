@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import {
     currentMusicAtom,
+    currentSourceInfoAtom,
     playbackRateAtom,
     playbackStateAtom,
     preferredQualityAtom,
@@ -23,6 +24,11 @@ const durationAtom = atom(get => get(progressAtom).duration);
 // 派生原始值：值不变就不通知，切歌 / 队列增删不扇出到只关心有无的订阅者
 const hasCurrentMusicAtom = atom(get => get(currentMusicAtom) !== null);
 const canSkipInQueueAtom = atom(get => get(queueAtom).length > 1);
+
+/** 仅返回当前槽解析到的录音，未解析时为空。 */
+export function useCurrentSourceInfo() {
+    return useAtomValue(currentSourceInfoAtom);
+}
 
 /** 当前歌曲（null 表示未播放、已停止或队列已清空） */
 export function useCurrentMusic(): MusicItem | null {

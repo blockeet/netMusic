@@ -2,6 +2,40 @@ import { methodNormalizers, normalizeMediaItem } from './normalizer';
 
 import type { RecommendPlaylistTagsResult } from '@/types';
 
+it('keeps valid measurements independently and never shares a stream or credentials', () => {
+    const url = 'https://audio.example/stream?sig=1';
+    const normalizeSource = (publicUrl: string) =>
+        methodNormalizers.getMediaSource.normalizeResult!(
+            {
+                url,
+                netMusic: { publicUrl, resourceId: '  ' },
+                loudness: {
+                    lufs: NaN,
+                    truePeakDb: 1.9,
+                    peak: Infinity,
+                    gainDb: '-3',
+                    referenceLufs: null,
+                    extra: 1,
+                },
+            },
+            'p',
+        );
+    for (const link of [
+        url + '#x',
+        'http://video.example',
+        'https://user@video.example',
+        'bad',
+    ]) {
+        expect(normalizeSource(link)).toEqual({
+            url,
+            loudness: { truePeakDb: 1.9 },
+        });
+    }
+    expect(
+        methodNormalizers.getMediaSource.normalizeResult!({ url }, 'p'),
+    ).toEqual({ url });
+});
+
 const spec = methodNormalizers.getRecommendPlaylistTags;
 
 /** 直接驱动 getRecommendPlaylistTags 的入站归一化器（platform 于标签归一无关，传占位值） */

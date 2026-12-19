@@ -26,6 +26,8 @@ export interface PluginRuntimeDeps {
 }
 
 export class PluginImpl implements Plugin {
+    readonly allowSimilarFallback?: boolean;
+    readonly dynamicResource?: boolean;
     readonly ui?: PluginMetaRecord['ui'];
     readonly platform: string;
     readonly hash: string;
@@ -55,6 +57,8 @@ export class PluginImpl implements Plugin {
         this.platform = platform;
         this.hash = meta.hash;
         this.ui = meta.ui;
+        this.allowSimilarFallback = meta.allowSimilarFallback;
+        this.dynamicResource = meta.dynamicResource;
         this.version = meta.version;
         this.appVersion = meta.appVersion;
         this.author = meta.author;

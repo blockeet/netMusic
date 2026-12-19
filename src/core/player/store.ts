@@ -13,13 +13,21 @@ import { atom } from 'jotai';
 import { publishToUi, readLatest } from '@/infra/uiMirror';
 import { PlaybackState } from '@/native/audioEngine';
 
-import { RepeatMode } from './types';
+import { RepeatMode, type CurrentSourceInfo } from './types';
 
 import type { Progress } from '@/native/audioEngine';
 import type { MusicItem, QualityKey } from '@/types';
 
 /** 初始进度：位置、时长和缓冲均为 0（尚未加载音源） */
 const INITIAL_PROGRESS: Progress = { position: 0, duration: 0, buffered: 0 };
+
+export const currentSourceInfoAtom = atom<CurrentSourceInfo | null>(null);
+export function setCurrentSourceInfo(info: CurrentSourceInfo | null): void {
+    publishToUi(currentSourceInfoAtom, info);
+}
+export function getCurrentSourceInfo(): CurrentSourceInfo | null {
+    return readLatest(currentSourceInfoAtom);
+}
 
 export const currentMusicAtom = atom<MusicItem | null>(null);
 export const queueAtom = atom<readonly MusicItem[]>([]);

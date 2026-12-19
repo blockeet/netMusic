@@ -7,11 +7,14 @@ import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
 import {
     localAnchorToUri,
+    LOCAL_MEDIA_PLATFORM,
+    isQualityKey,
     isLocalPlatform,
     pickSimilarMusic,
     QUALITY_KEYS,
     similarSearchTitle,
 } from '@/utils/media';
+import { normalizeMediaSource } from '@/utils/recording';
 
 import {
     SourceCache,
@@ -267,6 +270,7 @@ export class SourceResolver {
                 ok: true,
                 source: {
                     source: { url: localAnchorToUri(local.path) },
+                    sourcePlatform: LOCAL_MEDIA_PLATFORM,
                     streamType: StreamType.Progressive,
                     // 本地文件的实际音质；扫描来的文件无音质档概念，此时回显请求档
                     quality: local.quality ?? quality,
@@ -422,7 +426,11 @@ export class SourceResolver {
                     resolved: {
                         source,
                         streamType: detectStreamType(source.url),
-                        quality: ms.quality ?? q,
+                        quality: isQualityKey(ms.quality) ? ms.quality : q,
+                        sourcePlatform: plugin.platform,
+                        resourceId: ms.netMusic?.resourceId,
+                        publicUrl: ms.netMusic?.publicUrl,
+                        loudness: ms.loudness,
                     },
                     maxAge:
                         ms.maxAge ??
@@ -481,14 +489,21 @@ export class SourceResolver {
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         for (const q of getQualityFallbackOrder(quality, direction)) {
             // 内嵌音源（source[q]，可能带 headers）优先
-            const embed = item.source?.[q];
+            const raw = item.source?.[q];
+            const embed = raw && normalizeMediaSource(raw);
             const embedSource = embed ? buildAudioSource(embed) : null;
             if (embed && embedSource) {
                 return {
                     resolved: {
                         source: embedSource,
                         streamType: detectStreamType(embedSource.url),
-                        quality: embed.quality ?? q,
+                        quality: isQualityKey(embed.quality)
+                            ? embed.quality
+                            : q,
+                        sourcePlatform: item.platform,
+                        resourceId: embed.netMusic?.resourceId,
+                        publicUrl: embed.netMusic?.publicUrl,
+                        loudness: embed.loudness,
                     },
                     maxAge: embed.maxAge,
                 };
@@ -503,6 +518,7 @@ export class SourceResolver {
                 return {
                     resolved: {
                         source: qualitySource,
+                        sourcePlatform: item.platform,
                         streamType: detectStreamType(qualitySource.url),
                         quality: q,
                     },
@@ -517,6 +533,7 @@ export class SourceResolver {
             return {
                 resolved: {
                     source: direct,
+                    sourcePlatform: item.platform,
                     streamType: detectStreamType(direct.url),
                     // 通用直链无音质信息，归 standard（对齐 legacy），不冒充请求音质
                     quality: 'standard',
