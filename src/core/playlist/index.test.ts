@@ -1307,6 +1307,16 @@ it('批量添加保持已有排序且只写曲目数据', async () => {
         write.mockRestore();
     }
 });
+it('首次加歌保持该歌单使用的默认排序', async () => {
+    const playlist = await setupFresh();
+    const settings = jest.mocked(config.get);
+    settings.mockReturnValue('title');
+    const id = await playlist.createLocalPlaylist({ title: 'Demo' });
+    await playlist.addMusicToLocalPlaylist(id, [music('A')]);
+    expect(getOrCreateMMKV(playlistStoreId(id)).getString('meta.sort')).toBe(
+        'title',
+    );
+});
 it('歌单写入真正运行前再次检查授权', async () => {
     const playlist = await setupFresh();
     let active = true;

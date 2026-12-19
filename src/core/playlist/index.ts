@@ -1307,6 +1307,10 @@ export class Playlist
     #commitMusic(id: string, next: MusicCollection, sortChanged = true): void {
         const store = getOrCreateMMKV(playlistStoreId(id));
         try {
+            // 首次添加先保存当前默认排序。若保存失败，曲目还没有写入。
+            if (!sortChanged && readSortMode(store) === undefined) {
+                writeSortMode(store, next.sortMode);
+            }
             writeMusic(store, next.entries);
             // reorder 会切 Manual，须一并持久化排序模式，否则重启按旧模式重排、手动序丢失
             if (sortChanged) writeSortMode(store, next.sortMode);
