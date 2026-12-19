@@ -768,6 +768,46 @@ it.each(['E_DECODE', 'E_OUTPUT', 'E_CANCELLED'])(
     },
 );
 
+it('changes only affected slots and drops a late pull on rematch', async () => {
+    let finish!: () => void;
+    const { controller, hooks } = makeController(RepeatMode.Queue, {
+        resolve: async item => {
+            await new Promise<void>(done => {
+                finish = done;
+            });
+            return {
+                ok: true,
+                source: {
+                    source: { url: 'https://cdn/a' },
+                    streamType: StreamType.Progressive,
+                    quality: 'standard',
+                    sourcePlatform: 'parser',
+                    resourceId: item.id,
+                },
+            };
+        },
+    });
+    await controller.setup();
+    await controller.play(A);
+    const first = lastSetAudio();
+    const old = capturedResolveSource()(first.item);
+    await controller.refreshSources(item => item.id === B.id);
+    expect(engine.setNext).toHaveBeenCalledWith(
+        expect.objectContaining({ id: B.id, slotId: expect.any(Number) }),
+    );
+    expect(engine.setAudio).toHaveBeenCalledTimes(1);
+    await controller.refreshSources(item => item.id === A.id);
+    expect(lastSetAudio().item.slotId).not.toBe(first.item.slotId);
+    finish();
+    expect(await old).toBeNull();
+    expect(hooks.onSourceChange).toHaveBeenLastCalledWith(null);
+    expect(hooks.onError).not.toHaveBeenCalled();
+    engine.setAudio.mockRejectedValueOnce(new Error('bridge unavailable'));
+    await expect(controller.refreshSources(() => true)).rejects.toThrow(
+        'bridge unavailable',
+    );
+});
+
 const okSource = {
     source: { url: 'https://cdn/x.mp3' },
     streamType: 'progressive',

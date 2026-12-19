@@ -245,6 +245,7 @@ export const pluginModuleNames: readonly string[] = Object.freeze([
 const METHOD_NAMES: (keyof PluginMethods)[] = [
     'search',
     'getMediaSource',
+    'clearMatch',
     'getMusicInfo',
     'getLyric',
     'getAlbumInfo',

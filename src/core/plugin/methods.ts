@@ -76,6 +76,7 @@ async function callPluginMethod<R>(
     const spec = methodNormalizers[method] as MethodNormalizer;
     const fn = adaptedFn(ctx, def, method);
     if (!fn) {
+        if (method === 'clearMatch') throw new Error('Missing clearMatch');
         return spec.defaultResult() as R;
     }
     const finalArgs =
@@ -104,6 +105,7 @@ export function buildMethods(ctx: MethodContext): PluginMethods {
     return {
         search: (query, page, type) =>
             callPluginMethod(ctx, 'search', [query, page, type]),
+        clearMatch: item => callPluginMethod(ctx, 'clearMatch', [item]),
         getMediaSource: (item, quality) =>
             callPluginMethod(ctx, 'getMediaSource', [item, quality]),
         getMusicInfo: item => callPluginMethod(ctx, 'getMusicInfo', [item]),

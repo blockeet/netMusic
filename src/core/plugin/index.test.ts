@@ -218,6 +218,24 @@ beforeEach(() => {
     setPlugins(new Map());
 });
 
+it('invalidates an owner when switching parsers and their dependants on upgrade', async () => {
+    const m = await setupFresh();
+    const changed = jest.fn();
+    m.subscribeSourceChange(changed);
+    m.setAlternative('qq', 'parser');
+    m.setAlternative('qq', 'parser');
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith(new Set(['qq']));
+    const url = 'https://ex/parser.js';
+    for (const version of ['1.0.0', '2.0.0']) {
+        routeHttp({ [url]: JSON.stringify({ platform: 'parser', version }) });
+        const [result] = await m.installFromUrl(url);
+        expect(result?.ok).toBe(true);
+    }
+    expect(changed).toHaveBeenCalledTimes(3);
+    expect(changed).toHaveBeenLastCalledWith(new Set(['qq', 'parser']));
+});
+
 it('安装时保存 UI 元数据，声明错误仍保留音源', async () => {
     const manager = await setupFresh();
     routeHttp({

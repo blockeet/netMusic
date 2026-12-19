@@ -73,6 +73,15 @@ const MUSIC_INFO_CACHE_LIMIT = 500;
  */
 const QUEUE_SAVE_DEBOUNCE_MS = 300;
 
+export class RematchError extends Error {
+    constructor(
+        readonly step: 'clearMatch' | 'invalidate' | 'reload',
+        override readonly cause: unknown,
+    ) {
+        super('Rematch failed at ' + step);
+    }
+}
+
 export class Player implements IPlayer {
     readonly #config: IConfig;
     readonly #pluginManager: IPluginManager;
@@ -157,6 +166,14 @@ export class Player implements IPlayer {
             audioEngine.setMixWithOthers(
                 this.#config.get('basic.notInterrupt') ?? false,
             );
+        });
+        this.#pluginManager.subscribeSourceChange(platforms => {
+            this.#refreshPlatforms(platforms).catch(cause => {
+                console.warn(
+                    '[player] refresh platforms',
+                    cause instanceof TypeError ? 'type' : 'failed',
+                );
+            });
         });
         await this.#slots.setup({
             cacheEnabled: true,
@@ -416,6 +433,34 @@ export class Player implements IPlayer {
             this.#flushQueueSave();
         }
         await this.#slots.refreshNext();
+    }
+
+    async #refreshPlatforms(platforms: ReadonlySet<string>): Promise<void> {
+        this.#cache.invalidatePlatforms(platforms);
+        await this.#slots.refreshSources(
+            (item, info) =>
+                platforms.has(item.platform) ||
+                (!!info && platforms.has(info.sourcePlatform)),
+        );
+    }
+
+    async rematch(item: MusicItem): Promise<void> {
+        await this.setup();
+        let step: RematchError['step'] = 'clearMatch';
+        try {
+            const owner = this.#pluginManager.getByMediaItem(item);
+            if (!owner?.supportedMethods.has('clearMatch'))
+                throw new Error('Missing clearMatch');
+            await owner.methods.clearMatch(item);
+            step = 'invalidate';
+            this.#cache.invalidateItem(item);
+            step = 'reload';
+            await this.#slots.refreshSources(candidate =>
+                isSameMediaRef(candidate, item),
+            );
+        } catch (cause) {
+            throw new RematchError(step, cause);
+        }
     }
 
     async setPreferredQuality(quality: QualityKey): Promise<void> {

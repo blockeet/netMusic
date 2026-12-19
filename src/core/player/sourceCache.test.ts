@@ -1,7 +1,7 @@
 /**
  * 音源缓存的落盘边界：不精确的解析结果（音质回退 / 相似歌）只进内存、不持久化
  */
-import { SourceCache } from './sourceCache';
+import { SourceCache, sourceCacheKey } from './sourceCache';
 
 import type { ResolvedSource } from './sourceCache';
 
@@ -14,6 +14,7 @@ jest.mock('@/infra/storage', () => ({
     getOrCreateMMKV: () => ({
         getAllKeys: () => [...mockPersisted.keys()],
         remove: (key: string) => mockRemove(key),
+        contains: (key: string) => mockPersisted.has(key),
     }),
     getObject: (_mmkv: unknown, key: string) => mockPersisted.get(key),
     setObject: (...args: unknown[]) => mockSetObject(...args),
@@ -48,6 +49,144 @@ it('shares the original failure without caching it', async () => {
     expect(
         await cache.resolveWith('k', async () => ({ resolved: resolved() })),
     ).toEqual(resolved());
+});
+
+it.each([true, false])(
+    'staleTaskCannotWriteOrDeleteReplacement (A first=%s)',
+    async oldFirst => {
+        const cache = new SourceCache();
+        const a = resolved({
+            resourceId: 'A',
+            streamType: 'hls' as ResolvedSource['streamType'],
+        });
+        const b = resolved({
+            resourceId: 'B',
+            publicUrl: 'https://video.example/b',
+            loudness: { lufs: -10 },
+        });
+        let finishA!: () => void;
+        let finishB!: () => void;
+        const old = cache.resolveWith(
+            'k',
+            () =>
+                new Promise(resolve => {
+                    finishA = () => resolve({ resolved: a });
+                }),
+        );
+        cache.invalidate('k');
+        const replacement = cache.resolveWith(
+            'k',
+            () =>
+                new Promise(resolve => {
+                    finishB = () => resolve({ resolved: b });
+                }),
+        );
+        expect(finishB).toBeDefined();
+        if (oldFirst) {
+            finishA();
+            expect(await old).toBeNull();
+            expect(cache.getStreamType('k')).toBeUndefined();
+            const shared = cache.resolveWith('k', async () => ({
+                resolved: a,
+            }));
+            finishB();
+            expect(await shared).toEqual(b);
+        } else {
+            finishB();
+            await replacement;
+            finishA();
+            expect(await old).toBeNull();
+        }
+        expect(await replacement).toEqual(b);
+        expect(cache.get('k')).toEqual(b);
+        expect(cache.getStreamType('k')).toBe('progressive');
+        expect(mockSetObject).toHaveBeenCalledTimes(1);
+        mockPersisted.set('k', mockSetObject.mock.calls[0]?.[2]);
+        expect(new SourceCache().get('k')).toEqual(b);
+    },
+);
+
+it('invalidates every quality including remembered types without affecting another song', async () => {
+    const cache = new SourceCache();
+    const item = { platform: 'qq', id: '1' };
+    const keys = (['low', 'standard', 'high', 'super'] as const).map(q =>
+        sourceCacheKey(item, q),
+    );
+    const other = sourceCacheKey({ ...item, id: '2' }, 'low');
+    for (const key of [...keys, other])
+        await cache.resolveWith(key, async () => ({
+            resolved: resolved({ resourceId: 'A' }),
+        }));
+    cache.invalidateItem(item);
+    for (const key of keys) {
+        expect(cache.get(key)).toBeUndefined();
+        expect(cache.getStreamType(key)).toBeUndefined();
+        expect(mockRemove).toHaveBeenCalledWith(key);
+    }
+    expect(cache.get(other)?.resourceId).toBe('A');
+    cache.invalidatePlatforms(new Set(['qq']));
+    expect(cache.get(other)).toBeUndefined();
+});
+
+it('reports disk removal failure after revoking all in-memory variants', async () => {
+    const cache = new SourceCache();
+    const item = { platform: 'qq', id: '1' };
+    const key = sourceCacheKey(item, 'super');
+    await cache.resolveWith(key, async () => ({ resolved: resolved() }));
+    const failure = new Error('disk');
+    mockRemove.mockImplementationOnce(() => {
+        throw failure;
+    });
+    expect(() => cache.invalidateItem(item)).toThrow(failure);
+    expect(cache.get(key)).toBeUndefined();
+    expect(mockRemove).toHaveBeenCalledWith(key);
+});
+
+it('a restart and a change in quality cannot bring the former recording back', async () => {
+    const item = { platform: 'qq', id: 'song' };
+    const high = sourceCacheKey(item, 'high');
+    const standard = sourceCacheKey(item, 'standard');
+    mockSetObject.mockImplementation((_storage, key, entry) => {
+        mockPersisted.set(key, JSON.parse(JSON.stringify(entry)));
+        return true;
+    });
+    mockRemove.mockImplementation(key => mockPersisted.delete(key));
+    try {
+        const cache = new SourceCache();
+        for (const quality of ['high', 'standard'] as const) {
+            await cache.resolveWith(
+                sourceCacheKey(item, quality),
+                async () => ({
+                    resolved: resolved({
+                        quality,
+                        resourceId: 'A',
+                        loudness: { lufs: -8.7 },
+                        publicUrl: 'https://video.example/a',
+                    }),
+                }),
+            );
+        }
+        cache.invalidateItem(item);
+        await cache.resolveWith(standard, async () => ({
+            resolved: resolved({
+                resourceId: 'B',
+                loudness: { lufs: -10 },
+                publicUrl: 'https://video.example/b',
+            }),
+        }));
+        const next = new SourceCache();
+        expect(next.get(high)).toBeUndefined();
+        expect(next.get(standard)).toMatchObject({
+            resourceId: 'B',
+            publicUrl: 'https://video.example/b',
+            loudness: { lufs: -10 },
+        });
+        next.invalidatePlatforms(new Set(['parser']));
+        expect(new SourceCache().get(standard)).toBeUndefined();
+    } finally {
+        mockSetObject.mockReset();
+        mockRemove.mockReset();
+    }
 });
 
 describe('SourceCache 落盘', () => {

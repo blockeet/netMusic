@@ -162,6 +162,7 @@ export interface IPlayer {
      * pull 模型下无法即时确认成功，失败经 player 错误 / 状态暴露，不返回布尔
      */
     setPreferredQuality(quality: QualityKey): Promise<void>;
+    rematch(item: MusicItem): Promise<void>;
     /** 播放倍率，> 0（1.0 正常）；持久化 */
     setPlaybackRate(rate: number): Promise<void>;
 

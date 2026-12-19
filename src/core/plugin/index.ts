@@ -205,9 +205,34 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     readonly #config: IConfig;
     readonly ui = new UiRegistry();
 
+    readonly #sourceListeners = new Set<
+        (platforms: ReadonlySet<string>) => void
+    >();
+
+    subscribeSourceChange(listener: (platforms: ReadonlySet<string>) => void) {
+        this.#sourceListeners.add(listener);
+        return () => {
+            this.#sourceListeners.delete(listener);
+        };
+    }
+
     #replacePlugins(next: ReadonlyMap<string, Plugin>) {
+        const previous = getPlugins();
         setPlugins(next);
         this.#syncUi();
+        // 冷启动装载注册表时保留跨会话地址缓存。
+        if (!this.#reconcileOk) return;
+        const changed = new Set(
+            [...previous.keys(), ...next.keys()].filter(
+                p => previous.get(p) !== next.get(p),
+            ),
+        );
+        if (!changed.size) return;
+        const affected = new Set(changed);
+        for (const [owner, parser] of this.#meta.getAllAlternatives()) {
+            if (changed.has(parser)) affected.add(owner);
+        }
+        this.#sourceListeners.forEach(listener => listener(affected));
     }
 
     #syncUi() {
@@ -603,7 +628,11 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     }
 
     setAlternative(platform: string, altPlatform: string | null): void {
+        if (this.#meta.getAlternative(platform) === altPlatform) return;
         this.#meta.setAlternative(platform, altPlatform);
+        this.#sourceListeners.forEach(listener =>
+            listener(new Set([platform])),
+        );
     }
 
     // —— 订阅 / 更新 / 启动 ——

@@ -9,7 +9,7 @@ import { download, isDownloadSupported } from '@/core/download';
 import { history } from '@/core/history';
 import { localMusic } from '@/core/localMusic';
 import { mediaMeta } from '@/core/mediaMeta';
-import { player, usePlaybackRate } from '@/core/player';
+import { player, RematchError, usePlaybackRate } from '@/core/player';
 import { playlist, useIsFavorite } from '@/core/playlist';
 import { usePlugin } from '@/core/plugin';
 import { layout, space } from '@/design';
@@ -148,6 +148,23 @@ function MusicItemOptionsPanelView({
     const enqueueNext = () => {
         player.enqueueNext(item).catch(failed);
         close();
+    };
+    const rematch = () => {
+        close();
+        player.rematch(item).catch(error => {
+            const step = error instanceof RematchError ? error.step : 'reload';
+            console.warn(
+                '[player] rematch',
+                step,
+                error instanceof RematchError &&
+                    error.cause instanceof TypeError
+                    ? 'type'
+                    : 'failed',
+            );
+            showToast(t(`musicItemOptionsPanel.rematchError.${step}`), {
+                type: 'error',
+            });
+        });
     };
     // 评论页：先关面板再导航（同 addToPlaylist 的替换语义）
     // MusicItem 含插件私有字段、不可靠序列化 → 存 stash 只传 ticket
@@ -393,6 +410,13 @@ function MusicItemOptionsPanelView({
                     accessibilityHint={copyHint}
                     onPress={() => copy(item.id)}
                 />
+                {plugin?.supportedMethods.has('clearMatch') ? (
+                    <PanelRow
+                        icon="refresh-cw"
+                        label={t('pluginManager.capability.rematch')}
+                        onPress={rematch}
+                    />
+                ) : null}
                 {artist ? (
                     <PanelRow
                         icon="user-round"

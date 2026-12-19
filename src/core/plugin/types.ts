@@ -91,6 +91,7 @@ export interface PluginMethods {
         page: number,
         type: T,
     ): Promise<SearchResult<T>>;
+    clearMatch(item: MusicItem): Promise<void>;
     getMediaSource(
         item: MusicItem,
         quality: QualityKey,
@@ -246,6 +247,9 @@ export interface IPluginManager {
     getUserVariables(platform: string): Record<string, string>;
     setUserVariables(platform: string, vars: Record<string, string>): void;
     getAlternative(platform: string): string | null;
+    subscribeSourceChange(
+        listener: (platforms: ReadonlySet<string>) => void,
+    ): () => void;
     setAlternative(platform: string, altPlatform: string | null): void;
 
     getSubscriptions(): SubscribeSource[];

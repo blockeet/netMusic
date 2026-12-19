@@ -60,6 +60,24 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
+it('only advertises declared clearMatch and propagates plugin failures', async () => {
+    const { definition, supportedMethods } = compile(
+        "module.exports={platform:'p',clearMatch: async item=>{throw new Error('clear '+item.id)}}",
+        createSandboxEnv(() => ({})),
+    );
+    expect(supportedMethods).toContain('clearMatch');
+    await expect(
+        methodsOf({ ...definition }, true).clearMatch(MUSIC),
+    ).rejects.toThrow('clear 1');
+    await expect(methodsOf({}, false).clearMatch(MUSIC)).rejects.toThrow();
+    expect(
+        compile(
+            exampleSource,
+            createSandboxEnv(() => ({})),
+        ).supportedMethods,
+    ).not.toContain('clearMatch');
+});
+
 it('通过真实归口保留示例歌单顺序，异常结果不当作空歌单', async () => {
     const { definition } = compile(
         exampleSource,

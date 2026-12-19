@@ -159,6 +159,32 @@ export class SlotController {
 
     // —— Player 调的命令（全走 reconciler：与改槽操作统一序列化）——
 
+    /** 换录音从头加载，保留队列和播放意图，不把旧录音的进度套到新录音上。 */
+    refreshSources(
+        matches: (item: MusicItem, info?: CurrentSourceInfo) => boolean,
+    ): Promise<void> {
+        return this.#enqueue(async () => {
+            const current = this.#current;
+            if (current && matches(current.item, current.info)) {
+                this.#onUserCommand();
+                current.info = undefined;
+                this.#hooks.onSourceChange(null);
+                if (this.#intent === 'stopped') return;
+                const fresh = this.#makeSlot(
+                    current.item,
+                    current.quality,
+                    current.preferredLocalPath,
+                );
+                await this.#commitRebuild(fresh, this.#renewedNext());
+            } else if (
+                this.#next &&
+                matches(this.#next.item, this.#next.info)
+            ) {
+                await this.#refreshNext();
+            }
+        });
+    }
+
     /** 播放某曲：设为 current 槽 + 算 next，下发两槽 */
     play(item: MusicItem, options?: PlayOptions): Promise<void> {
         return this.#reconcile(async () => {
@@ -1214,16 +1240,26 @@ export class SlotController {
         this.#skipAbort = null;
     }
 
-    /** 串行执行命令 / 改槽操作；op 抛错被吞（不断链、不产生未处理 rejection） */
+    /** 旧命令和事件沿用不拒绝的契约。需要向调用方报告失败的操作直接等待 #enqueue。 */
     #reconcile(op: () => Promise<void>): Promise<void> {
+        this.#enqueue(op);
+        return this.#chain;
+    }
+
+    #enqueue(op: () => Promise<void>): Promise<void> {
         if (this.#disposed) {
             return Promise.resolve();
         }
         // 执行时再查一次：dispose 可能发生在入队之后、轮到它之前
         const guarded = (): Promise<void> =>
             this.#disposed ? Promise.resolve() : op();
-        const run = this.#chain.then(guarded, guarded).catch(() => {});
-        this.#chain = run;
+        const run = this.#chain.then(guarded);
+        this.#chain = run.catch(cause => {
+            console.warn(
+                '[player] slot operation',
+                cause instanceof TypeError ? 'type' : 'failed',
+            );
+        });
         return run;
     }
 }

@@ -128,6 +128,8 @@ export interface PluginDefinition {
         page: number,
         type: T,
     ): Promise<SearchResult<T>>;
+    /** 撤销该曲的旧录音映射及正在进行的匹配。失败时拒绝。 */
+    clearMatch?(item: MusicItem): Promise<void>;
     getMediaSource?(
         musicItem: MusicItem,
         quality: QualityKey,

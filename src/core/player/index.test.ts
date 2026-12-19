@@ -18,11 +18,18 @@ jest.mock('@/infra/timer', () => ({
     delay: () => new Promise<void>(() => {}),
 }));
 jest.mock('./sourceCache', () => ({
-    SourceCache: class {},
+    SourceCache: class {
+        invalidateItem = mockInvalidate;
+        invalidatePlatforms = jest.fn();
+    },
     sourceCacheKey: () => '',
 }));
 jest.mock('./sourceResolver', () => ({ SourceResolver: class {} }));
 
+const mockInvalidate = jest.fn();
+const mockRefreshSources = jest.fn(
+    async (_match: (item: MusicItem) => boolean) => undefined,
+);
 const mockReload = jest.fn(
     async (_resumePosition?: number): Promise<void> => undefined,
 );
@@ -55,6 +62,7 @@ jest.mock('./slots', () => ({
         seekTo = jest.fn(async () => undefined);
         resume = jest.fn(async () => undefined);
         reloadCurrentWithPreferredQuality = mockReload;
+        refreshSources = mockRefreshSources;
         updateCurrentMeta = (item: unknown) => mockSlotUpdateMeta(item);
     },
 }));
@@ -147,11 +155,53 @@ function makePlayer(
     const { config, values } = makeConfig(initial);
     const player = new Player({
         config,
-        pluginManager,
+        pluginManager: Object.assign(
+            { subscribeSourceChange: jest.fn() },
+            pluginManager,
+        ),
         mediaMeta: {} as unknown as IMediaMeta,
     });
     return { player, config, values };
 }
+
+it('rematch clears the plugin mapping before dropping all variants and reloading the matching song', async () => {
+    const item = { platform: 'qq', id: '1', title: 'original' } as MusicItem;
+    const clearMatch = jest.fn().mockResolvedValue(undefined);
+    const owner = {
+        supportedMethods: new Set(['clearMatch']),
+        methods: { clearMatch },
+    };
+    const { player } = makePlayer({}, {
+        getByMediaItem: () => owner,
+    } as unknown as IPluginManager);
+    await player.rematch(item);
+    expect(clearMatch).toHaveBeenCalledWith(item);
+    expect(mockInvalidate).toHaveBeenCalledWith(item);
+    expect(clearMatch.mock.invocationCallOrder[0]).toBeLessThan(
+        mockInvalidate.mock.invocationCallOrder[0]!,
+    );
+    expect(mockInvalidate.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRefreshSources.mock.invocationCallOrder[0]!,
+    );
+    const match = mockRefreshSources.mock.calls[0]![0];
+    expect(match({ ...item })).toBe(true);
+    expect(match({ ...item, platform: 'other' })).toBe(false);
+    expect(player.getQueue()).toEqual([]);
+    const cause = new Error('declined');
+    clearMatch.mockRejectedValueOnce(cause);
+    await expect(player.rematch(item)).rejects.toMatchObject({
+        step: 'clearMatch',
+        cause,
+    });
+    expect(mockRefreshSources).toHaveBeenCalledTimes(1);
+    mockInvalidate.mockImplementationOnce(() => {
+        throw cause;
+    });
+    await expect(player.rematch(item)).rejects.toMatchObject({
+        step: 'invalidate',
+        cause,
+    });
+});
 
 /** 让已排队的微任务跑完 */
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));

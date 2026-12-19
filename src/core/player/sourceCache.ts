@@ -1,6 +1,7 @@
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 import { isRecord } from '@/utils/guards';
-import { isQualityKey } from '@/utils/media';
+import { safeParse } from '@/utils/json';
+import { isQualityKey, QUALITY_KEYS } from '@/utils/media';
 import {
     normalizeLoudness,
     publicRecordingUrl,
@@ -240,7 +241,57 @@ export class SourceCache {
 
     /** 失效某源（出错重解析用）；只删源、保留已学 streamType（重解析仍按正确类型建槽） */
     invalidate(cacheKey: string): void {
+        this.#inflight.delete(cacheKey);
         this.#delete(cacheKey);
+    }
+
+    invalidateItem(item: MediaRef): void {
+        this.#invalidateKeys(QUALITY_KEYS.map(q => sourceCacheKey(item, q)));
+    }
+
+    invalidatePlatforms(platforms: ReadonlySet<string>): void {
+        const keys = new Set([
+            ...this.#entries.keys(),
+            ...this.#streamTypes.keys(),
+            ...this.#inflight.keys(),
+        ]);
+        this.#invalidateKeys(
+            [...keys].filter(key => {
+                const ref = safeParse<unknown>(key);
+                const parser = this.#entries.get(key)?.sourcePlatform;
+                return (
+                    (Array.isArray(ref) && platforms.has(ref[0])) ||
+                    (!!parser && platforms.has(parser))
+                );
+            }),
+        );
+    }
+
+    #invalidateKeys(keys: string[]): void {
+        // 先统一撤销内存和在途归属，避免某条落盘删除失败后其余音质仍可写回。
+        for (const key of keys) {
+            this.#inflight.delete(key);
+            this.#streamTypes.delete(key);
+            this.#entries.delete(key);
+        }
+        let failure: { cause: unknown } | undefined;
+        for (const key of keys) {
+            try {
+                if (
+                    this.#mmkv.remove(key) === false &&
+                    this.#mmkv.contains(key)
+                )
+                    throw new Error('Source cache removal failed');
+            } catch (cause) {
+                // 一条删除失败也要继续清理其余音质，最后向调用方报告。
+                console.warn(
+                    '[sourceCache] invalidate',
+                    cause instanceof TypeError ? 'type' : 'failed',
+                );
+                failure = { cause };
+            }
+        }
+        if (failure) throw failure.cause;
     }
 
     /**
@@ -262,21 +313,21 @@ export class SourceCache {
         if (existing) {
             return existing;
         }
-        const task = (async (): Promise<ResolvedSource | null> => {
-            const result = await factory();
-            if (!result) {
+        const task: Promise<ResolvedSource | null> = factory().then(result => {
+            if (this.#inflight.get(cacheKey) !== task || !result) {
                 return null;
             }
             // 每次成功解析都记类型（含 maxAge=0 不落盘的源），供后续建槽免重学
             this.rememberStreamType(cacheKey, result.resolved.streamType);
             this.#put(cacheKey, result.resolved, result.maxAge);
             return result.resolved;
-        })();
+        });
         this.#inflight.set(cacheKey, task);
         try {
             return await task;
         } finally {
-            this.#inflight.delete(cacheKey);
+            if (this.#inflight.get(cacheKey) === task)
+                this.#inflight.delete(cacheKey);
         }
     }
 
@@ -320,8 +371,11 @@ export class SourceCache {
         this.#entries.delete(cacheKey);
         try {
             this.#mmkv.remove(cacheKey);
-        } catch {
-            // 忽略落盘删除失败
+        } catch (cause) {
+            console.warn(
+                '[sourceCache] remove',
+                cause instanceof TypeError ? 'type' : 'failed',
+            );
         }
     }
 

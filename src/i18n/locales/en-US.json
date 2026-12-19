@@ -574,6 +574,11 @@
         }
     },
     "musicItemOptionsPanel": {
+        "rematchError": {
+            "clearMatch": "Could not clear the plugin match. Try again.",
+            "invalidate": "Could not clear the old audio source. Try again.",
+            "reload": "Could not reload the audio source. Try again."
+        },
         "commentUnsupported": "Comments not supported by this plugin",
         "actions": {
             "favorite": "Favorite",
@@ -1161,6 +1166,7 @@
             "comment": "Comments",
             "musicInfo": "Track Info",
             "importMusic": "Import Track",
+            "rematch": "Rematch recording",
             "importPlaylist": "Import Playlist"
         },
         "add": {

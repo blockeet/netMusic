@@ -5,6 +5,7 @@ import type { Plugin, PluginMethods } from './types';
 export type PluginCapability =
     | 'search'
     | 'play'
+    | 'rematch'
     | 'lyric'
     | 'topList'
     | 'recommend'
@@ -23,6 +24,7 @@ const CAPABILITY_METHODS: readonly (readonly [
 ])[] = [
     ['search', ['search']],
     ['play', ['getMediaSource']],
+    ['rematch', ['clearMatch']],
     ['lyric', ['getLyric']],
     ['topList', ['getTopLists', 'getTopListDetail']],
     ['recommend', ['getRecommendPlaylistTags', 'getRecommendPlaylistsByTag']],

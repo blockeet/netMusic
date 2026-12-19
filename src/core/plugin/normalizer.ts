@@ -343,6 +343,7 @@ export const methodNormalizers: {
         defaultResult: () =>
             ({ isEnd: true, data: [] } satisfies SearchResult<MediaType>),
     },
+    clearMatch: { defaultResult: () => undefined },
     getMediaSource: {
         normalizeResult: result =>
             result == null ? null : normalizeMediaSource(result as MediaSource),

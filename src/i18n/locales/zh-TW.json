@@ -538,6 +538,11 @@
         }
     },
     "musicItemOptionsPanel": {
+        "rematchError": {
+            "clearMatch": "無法清除外掛中的匹配紀錄，請重試",
+            "invalidate": "無法清除舊音源快取，請重試",
+            "reload": "無法重新載入音源，請重試"
+        },
         "commentUnsupported": "目前插件不支援評論",
         "actions": {
             "favorite": "收藏",
@@ -1112,6 +1117,7 @@
             "comment": "評論",
             "musicInfo": "單曲資訊",
             "importMusic": "匯入單曲",
+            "rematch": "重新匹配",
             "importPlaylist": "匯入歌單"
         },
         "add": {
