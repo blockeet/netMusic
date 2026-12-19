@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { layout, space } from '@/design';
 import { useT } from '@/i18n';
 import { stash } from '@/infra/stash';
+import { useExtensionEntries } from '@/widgets/extension/ExtensionSection';
 import { showEqualizerPanel } from '@/widgets/overlays/EqualizerPanel';
 import { showMusicItemOptionsPanel } from '@/widgets/overlays/MusicItemOptionsPanel';
 import {
@@ -35,6 +36,8 @@ export const CoverTools = memo(function CoverToolsBase() {
         supportsComment,
     } = useNowPlayingSongTools();
 
+    const extensionItems = useExtensionEntries('player.actions', currentMusic);
+
     const startDownload = useCallback(() => {
         if (currentMusic) {
             requestDownload(currentMusic);
@@ -58,8 +61,9 @@ export const CoverTools = memo(function CoverToolsBase() {
             item: currentMusic,
             source: { kind: 'generic' },
             showPlaybackRate: eqAvailable,
+            extensionItems,
         });
-    }, [currentMusic, eqAvailable]);
+    }, [currentMusic, eqAvailable, extensionItems]);
 
     const openQualityPicker = useCallback(
         () => showQualityPicker(quality),

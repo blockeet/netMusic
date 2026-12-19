@@ -22,6 +22,7 @@ const owner = {
     platform: 'a',
     hash: 'h',
     state: 'ready',
+    load: jest.fn(async () => undefined),
     supportedMethods: new Set(['importPlaylist']),
     methods: { importPlaylist: jest.fn() },
 };
@@ -64,6 +65,40 @@ it('rejectsForeignAction', async () => {
             type: 'music',
         }),
     ).rejects.toThrow();
+});
+it('retries temporary source read failure', async () => {
+    jest.mocked(pluginManager.getByPlatform).mockReturnValueOnce(
+        Object.assign(owner, {
+            state: 'error',
+            errorReason: 'sourceUnavailable',
+        }) as never,
+    );
+    try {
+        owner.methods.importPlaylist.mockResolvedValueOnce([]);
+        await expect(
+            runUiRequest(token, 'mine', {
+                method: 'importPlaylist',
+                url: 'https://example.org',
+            }),
+        ).resolves.toEqual([]);
+    } finally {
+        Object.assign(owner, { state: 'ready', errorReason: undefined });
+    }
+});
+it('stops before invoking the plugin if disabled during lazy load', async () => {
+    owner.load.mockImplementationOnce(async () => {
+        current.mockImplementation(() => {
+            throw new Error('revoked');
+        });
+        return undefined;
+    });
+    await expect(
+        runUiRequest(token, 'mine', {
+            method: 'importPlaylist',
+            url: 'https://demo.example',
+        }),
+    ).rejects.toThrow('revoked');
+    expect(owner.methods.importPlaylist).not.toHaveBeenCalled();
 });
 it('hidesMissingPublicUrl', () => {
     for (const url of [

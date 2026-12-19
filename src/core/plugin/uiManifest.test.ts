@@ -5,6 +5,38 @@ import type { PluginMethodName } from './types';
 
 const methods = new Set<PluginMethodName>(['importPlaylist', 'getMediaSource']);
 const parse = (ui: unknown) => parseUiManifest(ui, methods);
+it('rejects nested accessors without reading them', () => {
+    const getter = jest.fn(() => 1);
+    const version = Object.defineProperty({ ...exampleUi }, 'version', {
+        get: getter,
+    });
+    const pages = Object.defineProperty([...exampleUi.pages], '0', {
+        get: getter,
+    });
+    expect(parse(version).kind).toBe('invalid');
+    expect(parse({ ...exampleUi, pages }).kind).toBe('invalid');
+    expect(getter).not.toHaveBeenCalled();
+});
+it('requires both search input and results on the same page', () => {
+    for (const section of [
+        { type: 'search', method: 'search' },
+        { type: 'mediaList' },
+    ]) {
+        expect(
+            parseUiManifest(
+                {
+                    ...exampleUi,
+                    entries: [],
+                    requires: ['search'],
+                    pages: [
+                        { id: 'search', title: 'Search', sections: [section] },
+                    ],
+                },
+                new Set(['search']),
+            ).kind,
+        ).toBe('invalid');
+    }
+});
 const [entry] = exampleUi.entries;
 const [page] = exampleUi.pages;
 

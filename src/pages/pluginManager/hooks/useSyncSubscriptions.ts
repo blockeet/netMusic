@@ -8,6 +8,7 @@ import { useCallback } from 'react';
 import { showToast } from '@/components/overlay';
 import { pluginManager } from '@/core/plugin';
 import { t } from '@/i18n';
+import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { summarizeInstall } from '@/widgets/overlays/installSummary';
 import { pluginOpAtom, startPluginOp } from '@/widgets/overlays/pluginOp';
 
@@ -17,7 +18,14 @@ export function useSyncSubscriptions(): {
 } {
     const syncing = useAtomValue(pluginOpAtom) === 'syncing';
 
-    const syncSubscriptions = useCallback(() => {
+    const syncSubscriptions = useCallback(async () => {
+        if (
+            !(await showConfirmDialog({
+                title: t('pluginManager.installConfirm.title'),
+                message: t('extension.trust'),
+            }))
+        )
+            return;
         // 从订阅源拉取是 install 语义，复用安装汇总
         const started = startPluginOp('syncing', async () =>
             summarizeInstall(await pluginManager.updateFromSubscriptions()),

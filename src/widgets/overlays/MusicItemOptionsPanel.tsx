@@ -52,6 +52,12 @@ export interface MusicItemOptionsInput {
     source: MusicItemOptionsSource;
     /** 显示倍速行：仅正在播放页打开时开启（均衡器占了封面栏、倍速降级到此） */
     showPlaybackRate?: boolean;
+    extensionItems?: readonly {
+        key: string;
+        label: string;
+        onPress(): void;
+        separatorBefore?: boolean;
+    }[];
 }
 
 /**
@@ -78,7 +84,7 @@ function MusicItemOptionsPanelView({
     payload,
     close,
 }: OverlayProps<MusicItemOptionsInput, void>) {
-    const { item, source, showPlaybackRate } = payload;
+    const { item, source, showPlaybackRate, extensionItems } = payload;
     const t = useT();
     const isFavorited = useIsFavorite(item);
     const rate = usePlaybackRate();
@@ -519,6 +525,19 @@ function MusicItemOptionsPanelView({
                         separatorBefore={source.kind === 'generic'}
                     />
                 ) : null}
+                {extensionItems?.map(
+                    ({ key, label, onPress, separatorBefore }) => (
+                        <PanelRow
+                            key={key}
+                            label={label}
+                            separatorBefore={separatorBefore}
+                            onPress={() => {
+                                close();
+                                onPress();
+                            }}
+                        />
+                    ),
+                )}
             </ScrollView>
         </View>
     );

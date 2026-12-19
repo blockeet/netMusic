@@ -1,4 +1,5 @@
 import {
+    CommonActions,
     useRoute,
     useNavigation,
     type RouteProp,
@@ -53,10 +54,11 @@ class PageBoundary extends Component<{
 }
 
 export default function ExtensionScreen() {
-    const { platform, pageId } =
+    const route =
         useRoute<
             RouteProp<{ ExtensionPage: ExtensionParams }, 'ExtensionPage'>
-        >().params;
+        >();
+    const { platform, pageId } = route.params;
     const navigation = useNavigation();
     const back = useBackAction();
     const t = useT();
@@ -65,8 +67,14 @@ export default function ExtensionScreen() {
     const initial = useRef(page?.token);
     const valid = !!page && page.token === initial.current;
     useEffect(() => {
-        if (!valid) navigation.goBack();
-    }, [valid, navigation]);
+        const stack = navigation.getState();
+        if (!valid && stack)
+            navigation.dispatch({
+                ...CommonActions.goBack(),
+                source: route.key,
+                target: stack.key,
+            });
+    }, [valid, route.key, navigation]);
     if (!valid) return null;
     return (
         <Screen edges={[]}>
@@ -95,13 +103,21 @@ function PageContent({ page }: { page: Page }) {
     const [status, setStatus] = useState<'idle' | 'busy' | 'empty' | 'error'>(
         'idle',
     );
-    const hasArtists = sections.some(s => s.type === 'artistList');
-    const hasTracks = sections.some(s => s.type === 'mediaList');
+    const types = pluginManager.getByPlatform(
+        token.platform,
+    )?.supportedSearchTypes;
+    const tracksSection = sections.some(s => s.type === 'mediaList');
+    const hasArtists =
+        sections.some(s => s.type === 'artistList') &&
+        (!types || types.includes('artist'));
+    const hasTracks = tracksSection && (!types || types.includes('music'));
     const busy = status === 'busy';
     async function search(artist?: ArtistItem) {
         setStatus('busy');
         const term = query.trim();
         try {
+            if (!artist && !hasArtists && !hasTracks)
+                throw new Error('No supported search type');
             const songs = artist
                 ? await runUiRequest(token, id, {
                       method: 'getArtistWorks',
@@ -191,7 +207,7 @@ function PageContent({ page }: { page: Page }) {
                                         onPress={() => search(a)}
                                     />
                                 ))}
-                                {!hasTracks ? music : null}
+                                {!tracksSection ? music : null}
                             </View>
                         );
                     case 'mediaList':

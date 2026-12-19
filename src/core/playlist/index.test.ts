@@ -1276,6 +1276,49 @@ describe('favorite 常驻 + isFavorite / setFavorite', () => {
     });
 });
 
+it('读取预览曲目时不修复摘要或发布详情', async () => {
+    seedIndex([favoriteSummary(), userSummary('a')]);
+    seedMusic('a', [entry(music('m1'), 100, 0)]);
+    const playlist = await setupFresh();
+    const store = getOrCreateMMKV(PLAYLIST_INDEX_STORE_ID);
+    const previous = store.getString('data');
+    expect(
+        (await playlist.readLocalPlaylistTracks('a'))?.map(m => m.id),
+    ).toEqual(['m1']);
+    expect(store.getString('data')).toEqual(previous);
+    expect(atomStore.get(loadedDetailsAtom).has('a')).toBe(false);
+});
+it('批量添加保持已有排序且只写曲目数据', async () => {
+    const playlist = await setupFresh();
+    const id = await playlist.createLocalPlaylist({ title: 'Demo' });
+    await playlist.setLocalPlaylistMusicSortMode(
+        id,
+        PlaylistMusicSortMode.Title,
+    );
+    const store = getOrCreateMMKV(playlistStoreId(id));
+    const write = jest.spyOn(store, 'set');
+    try {
+        await expect(
+            playlist.addMusicToLocalPlaylist(id, [music('A'), music('B')]),
+        ).resolves.toMatchObject({ added: 2 });
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledWith('data', expect.any(String));
+    } finally {
+        write.mockRestore();
+    }
+});
+it('歌单写入真正运行前再次检查授权', async () => {
+    const playlist = await setupFresh();
+    let active = true;
+    const write = playlist.createLocalPlaylist({ title: 'Blocked' }, () => {
+        if (!active) throw new Error('inactive');
+    });
+    active = false;
+    await expect(write).rejects.toThrow('inactive');
+    expect(playlist.getLocalPlaylists().map(p => p.title)).not.toContain(
+        'Blocked',
+    );
+});
 describe('loadLocalPlaylist', () => {
     it('懒加载返回详情（musicList + sortMode）', async () => {
         seedIndex([favoriteSummary(), userSummary('a')]);

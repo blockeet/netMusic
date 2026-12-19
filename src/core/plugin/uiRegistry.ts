@@ -9,6 +9,7 @@ interface PageOwner {
     platform: string;
     hash: string;
     state: string;
+    errorReason?: string;
     ui?: UiParseResult;
 }
 interface Registration {
@@ -34,7 +35,11 @@ export class UiRegistry {
     replace(enabled: readonly PageOwner[]) {
         const next = new Map<string, Registration>();
         for (const plugin of enabled) {
-            if (plugin.state === 'error' || plugin.ui?.kind !== 'valid')
+            if (
+                (plugin.state === 'error' &&
+                    plugin.errorReason !== 'sourceUnavailable') ||
+                plugin.ui?.kind !== 'valid'
+            )
                 continue;
             const { platform, hash } = plugin;
             const old = this.#active.get(platform);

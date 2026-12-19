@@ -44,18 +44,29 @@ function invalid(field: string): never {
     throw new InvalidUi(field);
 }
 function fields(raw: unknown, keys: string[]): Record<string, unknown> {
-    if (
-        !raw ||
-        typeof raw !== 'object' ||
-        Array.isArray(raw) ||
-        Object.keys(raw).some(key => !keys.includes(key))
-    )
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
         invalid(keys.join('/'));
-    return raw as Record<string, unknown>;
+    const fields: Record<string, unknown> = {};
+    for (const key of Reflect.ownKeys(raw)) {
+        const property = Object.getOwnPropertyDescriptor(raw, key);
+        if (
+            typeof key !== 'string' ||
+            !keys.includes(key) ||
+            !property ||
+            !('value' in property)
+        )
+            invalid(keys.join('/'));
+        fields[key] = property.value;
+    }
+    return fields;
 }
 function list(raw: unknown, max: number, name: string): unknown[] {
     if (!Array.isArray(raw) || raw.length > max) invalid(name);
-    return Array.from(raw);
+    return Array.from({ length: raw.length }, (_, index) => {
+        const property = Object.getOwnPropertyDescriptor(raw, String(index));
+        if (!property || !('value' in property)) invalid(name);
+        return property.value;
+    });
 }
 function label(value: unknown, kind: 'id' | 'text' | 'title'): string {
     if (
@@ -127,6 +138,11 @@ export function parseUiManifest(
                     'sections',
                 ).map(section);
                 if (!sections.length) invalid('sections');
+                const input = sections.some(s => s.type === 'search');
+                const output = sections.some(
+                    s => s.type === 'mediaList' || s.type === 'artistList',
+                );
+                if (input !== output) invalid('sections.search');
                 return {
                     id: label(p.id, 'id'),
                     title: label(p.title, 'title'),

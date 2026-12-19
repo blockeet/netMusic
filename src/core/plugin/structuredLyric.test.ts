@@ -73,6 +73,28 @@ it('通过真实归口保留示例歌单顺序，异常结果不当作空歌单'
     expect(await request({ importPlaylist: () => ({}) })).toBeNull();
 });
 
+it('sanitizes messages sent through the plugin console', async () => {
+    const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+    const error = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+    const { definition } = compile(
+        `module.exports={platform:'p',importPlaylist(url){console.warn(url); console.error(new Error('lyrics-and-token')); return []}}`,
+        createSandboxEnv(() => ({})),
+    );
+    await expect(
+        methodsOf({ ...definition }, false).importPlaylist(
+            'https://example.org/private',
+        ),
+    ).resolves.toEqual([]);
+    expect(warn).toHaveBeenCalledWith('[plugin runtime]', 'warn');
+    expect(error).toHaveBeenCalledWith('[plugin runtime]', 'error');
+    expect(JSON.stringify([warn.mock.calls, error.mock.calls])).not.toMatch(
+        /private|lyrics-and-token/,
+    );
+});
 describe('env.capabilities', () => {
     it('插件能读到 structuredLyric === true（env 与 process.env 是同一份）', async () => {
         const { definition } = compile(
