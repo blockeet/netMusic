@@ -72,16 +72,24 @@ export interface ImportState {
 export async function commitImport(
     state: ImportState,
     token: Activation,
+    assertPageActive?: () => void,
 ): Promise<AddMusicResult> {
     if (state.writing || state.step === 'done')
         throw new Error('Already submitted');
     state.writing = true;
+    const beforeWrite = () => {
+        pluginManager.ui.requireCurrent(token);
+        assertPageActive?.();
+    };
     try {
         if (state.step === 'create') {
             pluginManager.ui.requireCurrent(token);
-            state.createdId = await playlist.createLocalPlaylist({
-                title: state.title.trim(),
-            });
+            state.createdId = await playlist.createLocalPlaylist(
+                {
+                    title: state.title.trim(),
+                },
+                beforeWrite,
+            );
             state.step = 'sort';
         }
         const id = state.target ?? state.createdId;
@@ -91,6 +99,7 @@ export async function commitImport(
             await playlist.setLocalPlaylistMusicSortMode(
                 id,
                 PlaylistMusicSortMode.Manual,
+                beforeWrite,
             );
             state.step = 'add';
         }
@@ -98,6 +107,7 @@ export async function commitImport(
         const result = await playlist.addMusicToLocalPlaylist(
             id,
             state.preview.items,
+            beforeWrite,
         );
         state.step = 'done';
         return result;

@@ -103,11 +103,11 @@ it('preservesSourceOrder', async () => {
     );
     await expect(first).resolves.toMatchObject({ added: 3 });
     expect(create).toHaveBeenCalledTimes(1);
-    expect(sort).toHaveBeenCalledWith('new', 'manual');
+    expect(sort).toHaveBeenCalledWith('new', 'manual', expect.any(Function));
     expect(sort.mock.invocationCallOrder[0]!).toBeLessThan(
         add.mock.invocationCallOrder[0]!,
     );
-    expect(add).toHaveBeenCalledWith('new', [a, b, c]);
+    expect(add).toHaveBeenCalledWith('new', [a, b, c], expect.any(Function));
     await expect(commitImport(state, token)).rejects.toThrow(
         'Already submitted',
     );

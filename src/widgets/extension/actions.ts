@@ -24,7 +24,11 @@ export function publicTarget(raw?: string) {
 function owner(token: Activation) {
     const { plugin, manifest } = pluginManager.ui.requireCurrent(token);
     const live = pluginManager.getByPlatform(token.platform);
-    if (!live || live !== plugin || live.state === 'error')
+    if (
+        !live ||
+        live !== plugin ||
+        (live.state === 'error' && live.errorReason !== 'sourceUnavailable')
+    )
         throw new Error('Inactive extension');
     return { live, manifest };
 }
@@ -93,6 +97,8 @@ export async function runUiRequest(
         throw new Error('Undeclared method');
     const { methods } = live;
     const execute = async () => {
+        await live.load();
+        owner(token);
         switch (request.method) {
             case 'importPlaylist':
                 return methods.importPlaylist(request.url);
@@ -103,6 +109,11 @@ export async function runUiRequest(
                     await methods.getArtistWorks(request.artist, 1, 'music')
                 ).data;
             case 'search':
+                if (
+                    live.supportedSearchTypes &&
+                    !live.supportedSearchTypes.includes(request.type)
+                )
+                    throw new Error('Unsupported search type');
                 if (request.type === 'artist')
                     return (await methods.search(request.query, 1, 'artist'))
                         .data;

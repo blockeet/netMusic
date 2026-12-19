@@ -205,7 +205,13 @@ export interface IPlaylist {
     getLocalPlaylists(): readonly LocalPlaylist[];
     /** 不存在时返回 null；存储读取失败时 reject */
     loadLocalPlaylist(id: string): Promise<LocalPlaylistDetail | null>;
-    createLocalPlaylist(input: CreateLocalPlaylistInput): Promise<string>;
+    /** 仅取曲目快照。不会修复摘要或发布已加载歌单。 */
+    readLocalPlaylistTracks(id: string): Promise<readonly MusicItem[] | null>;
+    /** beforeWrite 在串行队列内运行，抛错时取消该步骤。 */
+    createLocalPlaylist(
+        input: CreateLocalPlaylistInput,
+        beforeWrite?: () => void,
+    ): Promise<string>;
     /** 未知 ID、favorite 改标题或持久化失败时 reject PlaylistOperationError */
     updateLocalPlaylist(
         id: string,
@@ -230,6 +236,7 @@ export interface IPlaylist {
     addMusicToLocalPlaylist(
         playlistId: string,
         items: MusicItem | readonly MusicItem[],
+        beforeWrite?: () => void,
     ): Promise<AddMusicResult>;
     removeMusicFromLocalPlaylist(
         playlistId: string,
@@ -254,6 +261,7 @@ export interface IPlaylist {
     setLocalPlaylistMusicSortMode(
         playlistId: string,
         mode: PlaylistMusicSortMode,
+        beforeWrite?: () => void,
     ): Promise<void>;
 
     // favorite

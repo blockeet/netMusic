@@ -36,6 +36,9 @@ jest.mock('@/design', () => ({ space: { xs: 4 } }));
 jest.mock('@/i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('@/infra/device', () => ({ os: 'android' }));
 jest.mock('@/infra/stash', () => ({ stash: jest.fn() }));
+jest.mock('@/widgets/extension/ExtensionSection', () => ({
+    useExtensionEntries: () => [],
+}));
 jest.mock('@/widgets/overlays/ActionSheetPanel', () => ({
     showActionSheetPanel: (options: unknown) => mockShowActionSheet(options),
 }));

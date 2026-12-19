@@ -10,7 +10,7 @@
     <string name="app_widget_standard_description">Shows the cover, title, and progress bar with a favorite button at the top right and previous, play/pause, and next buttons.</string>
     <string name="app_widget_lyric_description">Shows the current and next lyric lines with favorite, previous, play/pause, and next buttons.</string>
     <string name="app_widget_empty_title">Nothing playing</string>
-    <string name="app_widget_empty_hint">Tap to open MusicFree</string>
+    <string name="app_widget_empty_hint">Tap to open netMusic</string>
     <string name="app_widget_preview_title">Moonlag</string>
     <string name="app_widget_preview_artist">Cloudbuttons</string>
     <string name="app_widget_preview_subtitle">Cloudbuttons · Button Star Atlas</string>

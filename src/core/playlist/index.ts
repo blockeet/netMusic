@@ -315,8 +315,12 @@ export class Playlist
         return readPublishedPlaylists();
     }
 
-    createLocalPlaylist(input: CreateLocalPlaylistInput): Promise<string> {
+    createLocalPlaylist(
+        input: CreateLocalPlaylistInput,
+        beforeWrite?: () => void,
+    ): Promise<string> {
         return this.#enqueue(() => {
+            beforeWrite?.();
             this.#assertWritable();
             // 空白标题被接受（兼容），显示层对空串回落默认标题
             // 标题/简介按上限截断，兜底越过 UI 的超长输入
@@ -497,6 +501,14 @@ export class Playlist
         });
     }
 
+    readLocalPlaylistTracks(id: string): Promise<readonly MusicItem[] | null> {
+        return this.#enqueue(() =>
+            this.#summaries.some(s => s.id === id)
+                ? this.#snapshotCollection(id).musicList
+                : null,
+        );
+    }
+
     loadLocalPlaylist(id: string): Promise<LocalPlaylistDetail | null> {
         return this.#enqueue(() => {
             if (!this.#summaries.some(s => s.id === id)) {
@@ -514,15 +526,17 @@ export class Playlist
     addMusicToLocalPlaylist(
         playlistId: string,
         items: MusicItem | readonly MusicItem[],
+        beforeWrite?: () => void,
     ): Promise<AddMusicResult> {
         return this.#enqueue(() => {
+            beforeWrite?.();
             this.#assertMusicWritable(playlistId);
             const { collection, result } = this.#collectionOf(playlistId).add(
                 normalizeItems(items),
                 Date.now(),
             );
             if (result.added > 0) {
-                this.#commitMusic(playlistId, collection);
+                this.#commitMusic(playlistId, collection, false);
             }
             return result;
         });
@@ -591,8 +605,10 @@ export class Playlist
     setLocalPlaylistMusicSortMode(
         playlistId: string,
         mode: PlaylistMusicSortMode,
+        beforeWrite?: () => void,
     ): Promise<void> {
         return this.#enqueue(() => {
+            beforeWrite?.();
             this.#assertMusicWritable(playlistId);
             const collection = this.#collectionOf(playlistId);
             const next = collection.withSortMode(mode);
@@ -1288,12 +1304,16 @@ export class Playlist
     }
 
     /** 音乐写入统一提交：音乐 store 权威先落 → 更新内存 → best-effort 刷摘要缓存 → 发布详情 */
-    #commitMusic(id: string, next: MusicCollection): void {
+    #commitMusic(id: string, next: MusicCollection, sortChanged = true): void {
         const store = getOrCreateMMKV(playlistStoreId(id));
         try {
+            // 首次添加先保存当前默认排序。若保存失败，曲目还没有写入。
+            if (!sortChanged && readSortMode(store) === undefined) {
+                writeSortMode(store, next.sortMode);
+            }
             writeMusic(store, next.entries);
             // reorder 会切 Manual，须一并持久化排序模式，否则重启按旧模式重排、手动序丢失
-            writeSortMode(store, next.sortMode);
+            if (sortChanged) writeSortMode(store, next.sortMode);
         } catch {
             throw operationError(PlaylistErrorCode.PersistenceFailed);
         }

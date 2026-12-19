@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-`master` 已导入 MusicFree v1.0.1 源码，完成 M0.1–M0.3 代码改造和 Android debug 构建。**M0.4 已在 Android 16（API 36）模拟器上完成首轮测试，跨安装恢复和 QQ 歌单点播仍有失败样本。** M1–M5 尚未开始。
+已导入 MusicFree v1.0.1 源码。M0 的补充验证和 M1 的插件页面、歌单导入在 `codex/m0-m1` 分支上。跨安装恢复和 QQ 歌单点播的已知问题仍保留。详见 [M0 验证记录](design/verification/m0.md) 和 [M1 验证记录](design/verification/m1.md)。
 
 已落地的部分：
 

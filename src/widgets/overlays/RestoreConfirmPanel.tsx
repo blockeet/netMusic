@@ -269,7 +269,8 @@ function RestoreConfirmPanelView({
                         {t('restoreConfirmPanel.pluginSources.title')}
                     </Text>
                     <Text size="sm" color="warning">
-                        {t('restoreConfirmPanel.pluginSources.warning')}
+                        {t('restoreConfirmPanel.pluginSources.warning')}{' '}
+                        {t('extension.trust')}
                     </Text>
                     {pluginSources.map(url => (
                         <Text

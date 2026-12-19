@@ -10,7 +10,7 @@
     <string name="app_widget_standard_description">顯示封面、歌名和進度列，右上角可收藏，並有上一首、播放 / 暫停和下一首按鈕。</string>
     <string name="app_widget_lyric_description">顯示目前這句和下一句歌詞，附收藏、上一首、播放 / 暫停和下一首按鈕。</string>
     <string name="app_widget_empty_title">沒有歌曲在播</string>
-    <string name="app_widget_empty_hint">點按開啟 MusicFree</string>
+    <string name="app_widget_empty_hint">點按開啟 netMusic</string>
     <string name="app_widget_preview_title">紙月慢半拍</string>
     <string name="app_widget_preview_artist">雲鈕樂團</string>
     <string name="app_widget_preview_subtitle">雲鈕樂團 · 鈕扣星圖</string>

@@ -285,14 +285,16 @@ function requireFrom(modules: Record<string, unknown>, name: string): unknown {
     throw new Error(`[plugin] 不支持的模块: ${name}`);
 }
 
-/** 沙箱 console：转发到全局 console，加前缀；非 DEV 静默 log/info/debug */
+/** 插件提供的日志参数没有固定数据结构。宿主只转发等级和日志来源。 */
 const consoleShim = {
-    log: (...args: unknown[]) => __DEV__ && console.log('[plugin]', ...args),
-    info: (...args: unknown[]) => __DEV__ && console.info('[plugin]', ...args),
-    debug: (...args: unknown[]) =>
-        __DEV__ && console.debug('[plugin]', ...args),
-    warn: (...args: unknown[]) => console.warn('[plugin]', ...args),
-    error: (...args: unknown[]) => console.error('[plugin]', ...args),
+    log: (..._args: unknown[]) =>
+        __DEV__ && console.log('[plugin runtime]', 'log'),
+    info: (..._args: unknown[]) =>
+        __DEV__ && console.info('[plugin runtime]', 'info'),
+    debug: (..._args: unknown[]) =>
+        __DEV__ && console.debug('[plugin runtime]', 'debug'),
+    warn: (..._args: unknown[]) => console.warn('[plugin runtime]', 'warn'),
+    error: (..._args: unknown[]) => console.error('[plugin runtime]', 'error'),
 };
 
 type PluginFactory = (

@@ -71,11 +71,11 @@ export function PlaylistImportSection({
                 preview?.items ?? (await readImport(token, pageId, link));
             if (!current(seq)) return;
             const existing = id
-                ? await playlist.loadLocalPlaylist(id)
+                ? await playlist.readLocalPlaylistTracks(id)
                 : undefined;
             if (!current(seq)) return;
             if (existing === null) throw new Error('Target unavailable');
-            const result = previewImport(items, existing?.musicList ?? []);
+            const result = previewImport(items, existing ?? []);
             if (!result.received) {
                 setError(t('extension.noTracks'));
                 return;
@@ -114,7 +114,9 @@ export function PlaylistImportSection({
         setWriting(true);
         setError('');
         try {
-            const result = await commitImport(state, token);
+            const result = await commitImport(state, token, () => {
+                if (!current(seq)) throw new Error('Import page is inactive');
+            });
             if (current(seq)) setAdded(result.added);
         } catch (cause) {
             if (!current(seq)) return;

@@ -12,7 +12,7 @@
 
 ## 全局约束
 
-- **状态**　已导入 MusicFree v1.0.1 基线，M0.1–M0.3 的代码、本地自动化检查、Android debug 构建与 APK 身份核对完成；M0.1 的干净克隆复建、M0.3 的完整 `npm run licenses` 以及 M0.4 设备回归仍待完成，随后进入 M1–M5。详见 [M0 验证记录](verification/m0.md)。
+- **状态**　M0 已完成改造后干净检出的 debug 复建、完整许可生成与 API 35、36 补充测试，M0-01 与 M0-02 继续保留。M1.1–M1.5 已实现，通过全量回归和模拟器导入主流程。完整设备矩阵还有待测项，详见 [M0 验证记录](verification/m0.md) 和 [M1 验证记录](verification/m1.md)。
 - **平台**　Android 16（API 36）起，`minSdkVersion = 36`、`targetSdkVersion = 36`、`compileSdkVersion = 37`，不设上限。保留横竖屏、平板、深色模式及简中、繁中、英文。其他原生平台保持接口可用。
 - **边界**　独立下游，应用 ID 拟用 `io.github.blockeet.netmusic`。只验证 netMusic 自己的数据与备份。无 MusicFree 迁移、内置音源、账号代管、新后端服务或付费内容访问。客户端许可 `AGPL-3.0-only`。
 - **复用**　装配留在 `src/app/container.ts`。核心模块通过公开接口或注入协作。先用已有组件、依赖与存储。页面扩展和音量平衡各有开关，默认关闭。声卡默认跟随系统。
