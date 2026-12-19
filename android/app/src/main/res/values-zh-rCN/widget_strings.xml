@@ -10,7 +10,7 @@
     <string name="app_widget_standard_description">显示封面、歌名和进度条，右上角可收藏，并有上一首、播放 / 暂停和下一首按钮。</string>
     <string name="app_widget_lyric_description">显示当前句和下一句歌词，带收藏、上一首、播放 / 暂停和下一首按钮。</string>
     <string name="app_widget_empty_title">没有歌曲在播</string>
-    <string name="app_widget_empty_hint">点按打开 MusicFree</string>
+    <string name="app_widget_empty_hint">点按打开 netMusic</string>
     <string name="app_widget_preview_title">纸月慢半拍</string>
     <string name="app_widget_preview_artist">云钮乐队</string>
     <string name="app_widget_preview_subtitle">云钮乐队 · 纽扣星图</string>
