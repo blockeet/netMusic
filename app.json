@@ -1,0 +1,9 @@
+{
+  "name": "netMusic",
+  "displayName": "netMusic",
+  "plugins": [
+    "expo-image",
+    "expo-sharing",
+    "expo-splash-screen"
+  ]
+}
