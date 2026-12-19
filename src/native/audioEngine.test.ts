@@ -1,3 +1,5 @@
+const mockProvide = jest.fn();
+const mockRequest = jest.fn();
 const mockSetup = jest.fn(async (_options: unknown) => undefined);
 const mockAckProgress = jest.fn((_deliveryId: number) => undefined);
 
@@ -15,6 +17,8 @@ interface MockProgressRuntime {
 jest.mock('./specs/NativeAudioEngine', () => ({
     __esModule: true,
     default: {
+        onResolveSource: (listener: unknown) => mockRequest(listener),
+        provideSource: (...args: unknown[]) => mockProvide(...args),
         setup: (options: unknown) => mockSetup(options),
         ackProgress: (deliveryId: number) => mockAckProgress(deliveryId),
         onProgress: (
@@ -32,6 +36,28 @@ jest.mock('./specs/NativeAudioEngine', () => ({
 }));
 
 import { audioEngine } from './audioEngine';
+
+it('reports unexpected resolver exceptions before ending the native request', async () => {
+    const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+    try {
+        audioEngine.setSourceResolver(async () => {
+            throw new TypeError('https://cdn/secret');
+        });
+        await mockRequest.mock.calls[0][0]({
+            requestId: 'r',
+            item: { slotId: 42 },
+        });
+        expect(warn).toHaveBeenCalledWith('[audioEngine] resolve', 42, 'type');
+        expect(mockProvide).toHaveBeenCalledWith('r', null);
+        expect(warn.mock.invocationCallOrder[0]).toBeLessThan(
+            mockProvide.mock.invocationCallOrder[0]!,
+        );
+    } finally {
+        warn.mockRestore();
+    }
+});
 
 describe('audioEngine setup', () => {
     beforeEach(() => {

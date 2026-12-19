@@ -18,7 +18,6 @@ import { pluginManager } from '@/core/plugin';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { t } from '@/i18n';
-import { isLocalPlatform } from '@/utils/media';
 
 import { assembleContainer } from '../container';
 
@@ -30,17 +29,8 @@ import {
     syncFloatingLyricLabels,
 } from './floatingLyricHandlers';
 import { restoreLocale } from './locale';
+import { playbackErrorMessage } from './playbackErrors';
 import { activateTheme } from './theme';
-
-import type { PlayerErrorCode } from '@/core/player';
-import type { PlainKey } from '@/i18n';
-
-/** 需要向用户 toast 的播放错误码 → 文案 key；未列入的 code 不弹（内部 / 非用户可感知） */
-const PLAYBACK_ERROR_TOAST: Partial<Record<PlayerErrorCode, PlainKey>> = {
-    invalidItem: 'feedback.playback.invalidItem',
-    cellularBlocked: 'feedback.playback.cellularBlocked',
-    // 拉源失败 sourceUnavailable：在线平台暂不提示（渠道仍上报，待合适 UI 再定）；本地平台见 subscribeError
-};
 
 /** 启动首步：由 index.js 调；同步装配 + 异步启动，不 await 于渲染 */
 export async function bootstrap(): Promise<void> {
@@ -59,17 +49,10 @@ export async function bootstrap(): Promise<void> {
     } catch {
         // 存储异常不拖垮启动：保持默认语言
     }
-    // 播放失败按需弹提示（并非所有错误码都提示用户）；app 生命周期常驻订阅
     player.subscribeError(error => {
-        // 本地曲拉不到源：文件在上次扫描后被移动 / 删除（库里还记着旧路径），或格式不支持 / 文件损坏
-        const messageKey =
-            error.code === 'sourceUnavailable' &&
-            isLocalPlatform(error.item.platform)
-                ? 'feedback.playback.localFileUnavailable'
-                : PLAYBACK_ERROR_TOAST[error.code];
-        if (messageKey) {
-            showToast(t(messageKey), { type: 'error' });
-        }
+        showToast(t(playbackErrorMessage(error.code, error.item.platform)), {
+            type: 'error',
+        });
     });
     player.subscribePlaybackStarted(item => history.add(item));
 

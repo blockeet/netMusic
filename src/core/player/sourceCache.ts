@@ -263,12 +263,7 @@ export class SourceCache {
             return existing;
         }
         const task = (async (): Promise<ResolvedSource | null> => {
-            let result: { resolved: ResolvedSource; maxAge?: number } | null;
-            try {
-                result = await factory();
-            } catch {
-                result = null;
-            }
+            const result = await factory();
             if (!result) {
                 return null;
             }

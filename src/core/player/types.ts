@@ -42,11 +42,14 @@ export enum RepeatMode {
 export type PlayerErrorCode =
     | 'invalidItem'
     | 'sourceUnavailable'
+    | 'sourceFailure'
+    | 'unmatched'
     | 'cellularBlocked';
 
 /** 播放失败上报：命令最终无法达成播放时经 subscribeError 推给 UI 提示 */
 export interface PlayerError {
     code: PlayerErrorCode;
+    cause?: unknown;
     /** 失败的曲目 */
     item: MusicItem;
 }

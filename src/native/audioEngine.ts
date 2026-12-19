@@ -316,8 +316,12 @@ export const audioEngine = {
             let source: AudioSource | null = null;
             try {
                 source = await resolve(item);
-            } catch {
-                source = null;
+            } catch (error) {
+                console.warn(
+                    '[audioEngine] resolve',
+                    item.slotId,
+                    error instanceof TypeError ? 'type' : 'failed',
+                );
             }
             Native.provideSource(requestId, source);
         });

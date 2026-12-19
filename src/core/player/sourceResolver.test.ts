@@ -76,6 +76,7 @@ function createResolver(over: {
     localQuality?: QualityKey;
     cachedUrl?: string;
     plugin?: Plugin;
+    owner?: Plugin;
     localFiles?: ReturnType<IMediaMeta['getLocalFiles']>;
     /** 相似歌兜底可用的其它插件（给了即打开兜底开关） */
     similarPlugins?: Plugin[];
@@ -122,7 +123,7 @@ function createResolver(over: {
     } as unknown as SourceCache;
     const plugins = {
         getAlternative: () => null,
-        getByPlatform: () => undefined,
+        getByPlatform: () => over.owner ?? over.plugin,
         pickSourcePlugin: () => over.plugin,
         getAll: () => over.similarPlugins ?? [],
         isEnabled: () => true,
@@ -638,6 +639,99 @@ describe('音质回退链', () => {
         } as unknown as Plugin;
     }
 
+    it.each([true, false])(
+        'doesNotReplaceRejectedRecording (similar=%s)',
+        async enabled => {
+            const owner = {
+                ...pluginWith(jest.fn()),
+                allowSimilarFallback: false,
+            };
+            const search = jest.fn().mockResolvedValue({
+                data: [{ platform: 'other', id: 'b', title: item.title }],
+            });
+            const other = {
+                platform: 'other',
+                supportedMethods: new Set(['search', 'getMediaSource']),
+                methods: { search, getMediaSource: async () => recording() },
+            } as unknown as Plugin;
+            const parser = {
+                ...pluginWith(jest.fn().mockResolvedValue(null)),
+                platform: 'parser',
+            };
+            const { resolver } = createResolver({
+                owner,
+                plugin: parser,
+                similarPlugins: enabled ? [other] : undefined,
+            });
+            expect(
+                await resolver.resolve(item, 'standard', {
+                    allowSimilarFallback: true,
+                }),
+            ).toEqual({ ok: false, reason: 'unmatched' });
+            expect(search).not.toHaveBeenCalled();
+        },
+    );
+
+    it('keepsLastFailureAcrossRetries', async () => {
+        const failure = new Error('request failed');
+        const getMediaSource = jest
+            .fn()
+            .mockRejectedValueOnce(new Error('first'))
+            .mockRejectedValueOnce(failure)
+            .mockResolvedValue(null);
+        const { resolver } = createResolver({
+            plugin: {
+                ...pluginWith(getMediaSource),
+                allowSimilarFallback: false,
+            },
+            cache: new SourceCache(),
+        });
+        const result = await resolver.resolve(item, 'standard');
+        expect(result).toMatchObject({ ok: false, reason: 'sourceFailure' });
+        expect(!result.ok && result.cause).toBe(failure);
+    });
+
+    it.each([' ', 'not a URL'])(
+        'malformed source %s is a failure, not an unmatched song',
+        async url => {
+            const invalid = pluginWith(jest.fn().mockResolvedValue({ url }));
+            const { resolver } = createResolver({
+                plugin: { ...invalid, allowSimilarFallback: false },
+            });
+            expect(await resolver.resolve(item, 'standard')).toMatchObject({
+                ok: false,
+                reason: 'sourceFailure',
+            });
+        },
+    );
+
+    it('limits resolution to 20s including local I/O and fallback qualities', async () => {
+        jest.useFakeTimers();
+        try {
+            exists.mockImplementation(() => new Promise(() => {}));
+            const getMediaSource = jest.fn(
+                () =>
+                    new Promise(resolve =>
+                        setTimeout(() => resolve(null), 9500),
+                    ),
+            );
+            const { resolver } = createResolver({
+                plugin: pluginWith(getMediaSource),
+                localPath: 'path',
+            });
+            const pending = resolver.resolve(item, 'standard');
+            await jest.advanceTimersByTimeAsync(20_000);
+            expect(await pending).toMatchObject({
+                ok: false,
+                reason: 'sourceFailure',
+                cause: expect.any(Error),
+            });
+            expect(getMediaSource).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('这一档没有源（返回空）→ 继续回退下一档', async () => {
         const getMediaSource = jest
             .fn()
@@ -684,7 +778,11 @@ describe('音质回退链', () => {
 
         const outcome = await resolver.resolve(item, 'standard');
 
-        expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
+        expect(outcome).toMatchObject({
+            ok: false,
+            reason: 'sourceFailure',
+            cause: expect.any(Error),
+        });
         expect(getMediaSource.mock.calls.map(c => c[1])).toEqual([
             'standard',
             'standard',
@@ -723,7 +821,11 @@ describe('音质回退链', () => {
             await jest.advanceTimersByTimeAsync(10_000);
             const outcome = await pending;
 
-            expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
+            expect(outcome).toMatchObject({
+                ok: false,
+                reason: 'sourceFailure',
+                cause: expect.any(Error),
+            });
             expect(getMediaSource).toHaveBeenCalledTimes(1);
         } finally {
             jest.useRealTimers();

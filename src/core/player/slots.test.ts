@@ -705,6 +705,69 @@ it('publishes only current metadata through preload, promotion and reset', async
     expect(hooks.onSourceChange).toHaveBeenLastCalledWith(null);
 });
 
+it('reportsOnlyCurrentSlot', async () => {
+    const cause = new Error('upstream');
+    const { controller, hooks } = makeController(RepeatMode.Queue, {
+        resolve: async item =>
+            item.id === A.id
+                ? { ok: false, reason: 'unmatched' }
+                : { ok: false, reason: 'sourceFailure', cause },
+    });
+    await controller.setup();
+    await controller.play(A);
+    const { item, next } = lastSetAudio();
+    const pull = capturedResolveSource();
+    await pull(item);
+    await pull(next!);
+    capturedError()({ code: 'E_RESOLVE', item: next! });
+    await flush();
+    expect(hooks.onError).not.toHaveBeenCalled();
+    capturedError()({ code: 'E_RESOLVE', item });
+    await flush();
+    expect(hooks.onError).toHaveBeenCalledWith({ code: 'unmatched', item: A });
+    await controller.play(B);
+    const b = lastSetAudio().item;
+    await pull(b);
+    capturedError()({ code: 'E_RESOLVE', item });
+    capturedError()({ code: 'E_RESOLVE', item: b });
+    await flush();
+    expect(hooks.onError).toHaveBeenLastCalledWith({
+        code: 'sourceFailure',
+        item: B,
+        cause,
+    });
+    expect(hooks.onError).toHaveBeenCalledTimes(2);
+});
+
+it('one address retry even if the replacement starts before failing', async () => {
+    const { controller, hooks } = makeController();
+    await controller.setup();
+    await controller.play(A);
+    capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
+    await flush();
+    const replacement = lastSetAudio().item;
+    capturedStarted()(replacement);
+    capturedError()({ code: 'E_SOURCE', item: replacement });
+    await flush();
+    expect(engine.setAudio).toHaveBeenCalledTimes(2);
+    expect(hooks.onError).toHaveBeenCalledWith({
+        code: 'sourceFailure',
+        item: A,
+    });
+});
+
+it.each(['E_DECODE', 'E_OUTPUT', 'E_CANCELLED'])(
+    'does not refresh addresses for %s',
+    async code => {
+        const { controller } = makeController();
+        await controller.setup();
+        await controller.play(A);
+        capturedError()({ code, item: lastSetAudio().item });
+        await flush();
+        expect(engine.setAudio).toHaveBeenCalledTimes(1);
+    },
+);
+
 const okSource = {
     source: { url: 'https://cdn/x.mp3' },
     streamType: 'progressive',

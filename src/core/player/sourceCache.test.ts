@@ -33,6 +33,23 @@ beforeEach(() => {
     mockPersisted.clear();
 });
 
+it('shares the original failure without caching it', async () => {
+    const failure = new Error('failed');
+    const cache = new SourceCache();
+    const factory = async () => {
+        throw failure;
+    };
+    const requests = [
+        cache.resolveWith('k', factory),
+        cache.resolveWith('k', factory),
+    ];
+    for (const request of requests) await expect(request).rejects.toBe(failure);
+    expect(cache.get('k')).toBeUndefined();
+    expect(
+        await cache.resolveWith('k', async () => ({ resolved: resolved() })),
+    ).toEqual(resolved());
+});
+
 describe('SourceCache 落盘', () => {
     it('精确结果写穿持久化', async () => {
         const cache = new SourceCache();

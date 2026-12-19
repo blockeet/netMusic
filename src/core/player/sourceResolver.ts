@@ -56,16 +56,24 @@ type Candidate = {
     similar?: boolean;
 };
 
-/**
- * 一次 getMediaSource 调用的结果：拿到源 / 这一档没有源（插件正常返回空）/ 插件抛错 / 超时或预算耗尽
- * 抛错与超时要分开：插件对某一档抛错很常见（非会员拿 high / super 多半是 403），换一档往往能播，该继续回退；
- * 超时则说明插件后端卡住了，别的档走的是同一个后端，再试只会把剩下的预算也耗光
- */
-type GetMediaSourceResult =
-    | { kind: 'source'; source: MediaSource }
-    | { kind: 'none' }
-    | { kind: 'error' }
-    | { kind: 'timeout' };
+/** 同一次解析的回退链共享截止时间与最后一次故障。 */
+interface Attempt {
+    deadline: number;
+    failure?: { cause: unknown };
+}
+
+function reportFailure(step: string, cause: unknown) {
+    // 错误正文可能含鉴权头或签名地址，仅向调用方透传原始异常。
+    console.warn(
+        '[source]',
+        step,
+        cause instanceof TimeoutError
+            ? 'timeout'
+            : cause instanceof TypeError
+            ? 'type'
+            : 'failed',
+    );
+}
 
 /**
  * 生成音质回退顺序：从目标音质开始，按方向（asc=优先更高、desc=优先更低）依次尝试
@@ -135,13 +143,15 @@ async function fileExists(path: string, budgetMs: number): Promise<boolean> {
             exists(path),
             Math.min(LOCAL_PROBE_TIMEOUT_MS, Math.max(budgetMs, 0)),
         );
-    } catch {
+    } catch (cause) {
+        reportFailure('local', cause);
         return false; // 探测失败 / 超时（权限、存储卸载）同样按不可用处理，落回联网
     }
 }
 
 /** 从 http(s)://user:pass@host 抽出 basic auth，返回去掉凭证的 url + Authorization 值（无凭证则原样） */
-function formatAuthUrl(url: string): { url: string; auth?: string } {
+function formatAuthUrl(url: string): { url: string; auth?: string } | null {
+    if (url.startsWith('/')) return { url };
     try {
         const parsed = new WhatwgURL(url);
         if (parsed.username && parsed.password) {
@@ -155,8 +165,9 @@ function formatAuthUrl(url: string): { url: string; auth?: string } {
             parsed.password = '';
             return { url: parsed.toString(), auth };
         }
-    } catch {
-        // 解析失败，原样返回
+    } catch (cause) {
+        reportFailure('parseUrl', cause);
+        return null;
     }
     return { url };
 }
@@ -167,7 +178,9 @@ function buildAudioSource(ms: MediaSource): AudioSource | null {
     if (raw.length === 0) {
         return null;
     }
-    const { url, auth } = formatAuthUrl(raw);
+    const parsed = formatAuthUrl(raw);
+    if (!parsed) return null;
+    const { url, auth } = parsed;
     const headers: Record<string, string> = { ...(ms.headers ?? {}) };
     if (ms.userAgent && !hasHeaderCI(headers, 'user-agent')) {
         headers['User-Agent'] = ms.userAgent;
@@ -203,15 +216,21 @@ export interface ResolveOptions {
 
 /**
  * 解析没拿到音源的原因
+ * - `unmatched` 禁止相似歌替换时没有合适的录音
+ * - `sourceFailure` 请求、超时或音源格式异常
  * - `unavailable` 插件 / 内嵌 / 相似歌兜底都给不出可播地址
  * - `cellularBlocked` 流量闸拦下：不是这首歌有问题，换一首同样过不去
  */
-export type SourceFailureReason = 'unavailable' | 'cellularBlocked';
+export type SourceFailureReason =
+    | 'unavailable'
+    | 'cellularBlocked'
+    | 'unmatched'
+    | 'sourceFailure';
 
 /** 音源解析结果：拿到源，或没拿到并给出原因 */
 export type SourceOutcome =
     | { ok: true; source: ResolvedSource }
-    | { ok: false; reason: SourceFailureReason };
+    | { ok: false; reason: SourceFailureReason; cause?: unknown };
 
 /**
  * 音源解析：把一首 MusicItem 解析成可播音源
@@ -242,11 +261,27 @@ export class SourceResolver {
         quality: QualityKey,
         opts?: ResolveOptions,
     ): Promise<SourceOutcome> {
+        const deadline = Date.now() + RESOLVE_BUDGET_MS;
+        try {
+            return await withTimeout(
+                this.#resolve(item, quality, opts, deadline),
+                RESOLVE_BUDGET_MS,
+            );
+        } catch (cause) {
+            reportFailure('resolve', cause);
+            return { ok: false, reason: 'sourceFailure', cause };
+        }
+    }
+
+    async #resolve(
+        item: MusicItem,
+        quality: QualityKey,
+        opts: ResolveOptions | undefined,
+        deadline: number,
+    ): Promise<SourceOutcome> {
         // 缓存键既作解析结果 memo、又作 AudioItem.cacheKey（原生字节桶）：音质回退 / 相似歌拿到的结果标为不精确，
         // 原生不按它分桶、也不落盘。memo 不区分 allowSimilarFallback，目前只有播放（允许兜底）一个调用方
         const cacheKey = sourceCacheKey(item, quality);
-        // 总预算在任何 I/O 之前起算：本地探测也是 I/O，不能白送它一段不计时的时间
-        const deadline = Date.now() + RESOLVE_BUDGET_MS;
         // 显式路径优先，其次下载、扫描候选；同路径只探测一次，保留已知音质
         const preferredLocalPath = opts?.preferredLocalPath;
         const anchored = this.#mediaMeta.getLocalFiles(item);
@@ -261,6 +296,7 @@ export class SourceResolver {
             ...anchored.filter(local => local.path !== preferredLocalPath),
         ];
         for (const local of localCandidates) {
+            if (Date.now() >= deadline) throw new TimeoutError();
             if (!(await fileExists(local.path, deadline - Date.now()))) {
                 continue;
             }
@@ -281,12 +317,15 @@ export class SourceResolver {
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
         }
+        const strict =
+            this.#plugins.getByPlatform(item.platform)?.allowSimilarFallback ===
+            false;
         const resolved = await this.#cache.resolveWith(cacheKey, async () => {
             const candidate = await this.#select(
                 item,
                 quality,
-                opts ?? {},
-                deadline,
+                !strict && !!opts?.allowSimilarFallback,
+                { deadline },
             );
             if (
                 candidate &&
@@ -300,7 +339,16 @@ export class SourceResolver {
             return candidate;
         });
         if (!resolved) {
-            return { ok: false, reason: 'unavailable' };
+            return {
+                ok: false,
+                reason:
+                    strict &&
+                    this.#plugins
+                        .pickSourcePlugin(item)
+                        ?.supportedMethods.has('getMediaSource')
+                        ? 'unmatched'
+                        : 'unavailable',
+            };
         }
         // 解析最长可跑 20s，期间可能已从 Wi-Fi 切到流量；源还没开播，此时拦仍来得及
         if (await this.#blockedByCellular(item)) {
@@ -340,7 +388,8 @@ export class SourceResolver {
                 getNetworkClass(),
                 NETWORK_PROBE_TIMEOUT_MS,
             );
-        } catch {
+        } catch (cause) {
+            reportFailure('network', cause);
             return;
         }
         // 等待期间订阅报了新值就以订阅为准：它比这次快照新
@@ -352,8 +401,8 @@ export class SourceResolver {
     async #select(
         item: MusicItem,
         quality: QualityKey,
-        opts: ResolveOptions,
-        deadline: number,
+        allowSimilarFallback: boolean,
+        attempt: Attempt,
     ): Promise<Candidate | null> {
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
         const parser = this.#plugins.pickSourcePlugin(item);
@@ -362,7 +411,7 @@ export class SourceResolver {
                 parser,
                 item,
                 quality,
-                deadline,
+                attempt,
             );
             if (r) {
                 return r;
@@ -375,15 +424,17 @@ export class SourceResolver {
         }
         // 3. 相似歌兜底：跨启用插件模糊搜索换一首能播的（仅播放 + 配置开启）
         if (
-            opts.allowSimilarFallback &&
+            allowSimilarFallback &&
             (this.#config.get('basic.tryChangeSourceWhenPlayFail') ?? false) &&
-            Date.now() < deadline
+            Date.now() < attempt.deadline
         ) {
-            const r = await this.#trySimilar(item, quality, deadline);
+            const r = await this.#trySimilar(item, quality, attempt);
             if (r) {
                 return { ...r, similar: true };
             }
         }
+        if (attempt.failure) throw attempt.failure.cause;
+        if (Date.now() >= attempt.deadline) throw new TimeoutError();
         return null;
     }
 
@@ -392,34 +443,35 @@ export class SourceResolver {
         plugin: Plugin,
         item: MusicItem,
         quality: QualityKey,
-        deadline: number,
+        attempt: Attempt,
     ): Promise<Candidate | null> {
         if (!plugin.supportedMethods.has('getMediaSource')) {
             return null;
         }
-        // TODO 错误恢复的“已试候选”上下文（跳过失败过的 url/音质/插件继续回退）在 slots 错误处理处接入
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         const order = getQualityFallbackOrder(quality, direction);
         for (const [index, q] of order.entries()) {
-            if (Date.now() >= deadline) {
+            if (Date.now() >= attempt.deadline) {
                 return null;
             }
             // 抛错只给链上第一档重试一次：后面各档单发。四档各打两遍会把一个坏插件放大成八次请求
             // （用户反馈「一秒几十个请求」的一层来源），而回退到下一档本身就是对同一后端的又一次尝试
-            const result = await this.#callGetMediaSource(
-                plugin,
-                item,
-                q,
-                deadline,
-                index === 0,
-            );
-            if (result.kind === 'timeout') {
-                return null; // 后端卡住：别的档走同一后端，再试只会耗光预算
+            let ms: MediaSource | null;
+            try {
+                ms = await this.#callGetMediaSource(
+                    plugin,
+                    item,
+                    q,
+                    attempt.deadline,
+                    index === 0,
+                );
+            } catch (cause) {
+                reportFailure('getMediaSource ' + q, cause);
+                attempt.failure = { cause };
+                if (cause instanceof TimeoutError) break;
+                continue;
             }
-            if (result.kind === 'none' || result.kind === 'error') {
-                continue; // 这一档没有 / 这一档报错：换下一档
-            }
-            const ms = result.source;
+            if (ms == null) continue;
             const source = buildAudioSource(ms);
             if (source) {
                 return {
@@ -439,6 +491,9 @@ export class SourceResolver {
                         ),
                 };
             }
+            const cause = new TypeError('Invalid media source URL');
+            reportFailure('getMediaSource ' + q, cause);
+            attempt.failure = { cause };
         }
         return null;
     }
@@ -454,34 +509,31 @@ export class SourceResolver {
         quality: QualityKey,
         deadline: number,
         retryOnError: boolean,
-    ): Promise<GetMediaSourceResult> {
-        for (let attempt = 0; attempt < 2; attempt++) {
+    ): Promise<MediaSource | null> {
+        const request = () => {
             const remaining = deadline - Date.now();
-            if (remaining <= 0) {
-                return { kind: 'timeout' };
-            }
-            try {
-                const source = await withTimeout(
-                    plugin.methods.getMediaSource(item, quality),
-                    Math.min(GETMEDIASOURCE_TIMEOUT_MS, remaining),
-                );
-                return source ? { kind: 'source', source } : { kind: 'none' };
-            } catch (e) {
-                if (e instanceof TimeoutError) {
-                    return { kind: 'timeout' };
-                }
-                if (
-                    retryOnError &&
-                    attempt === 0 &&
-                    deadline - Date.now() > RETRY_DELAY_MS
-                ) {
-                    await delay(RETRY_DELAY_MS, { runInBackground: true });
-                } else {
-                    return { kind: 'error' };
-                }
-            }
+            if (remaining <= 0) throw new TimeoutError();
+            return withTimeout(
+                plugin.methods.getMediaSource(item, quality),
+                Math.min(GETMEDIASOURCE_TIMEOUT_MS, remaining),
+            );
+        };
+        try {
+            return await request();
+        } catch (cause) {
+            if (
+                !retryOnError ||
+                cause instanceof TimeoutError ||
+                deadline - Date.now() <= RETRY_DELAY_MS
+            )
+                throw cause;
+            reportFailure('retry ' + quality, cause);
+            await delay(RETRY_DELAY_MS, { runInBackground: true });
+            const retried = await request();
+            // 首次异常后重试为空，仍应保留首次故障。
+            if (retried == null) throw cause;
+            return retried;
         }
-        return { kind: 'error' };
     }
 
     /** MusicItem 自带的内嵌音源（item.source[q]）或直链（item.url）兜底 */
@@ -548,7 +600,7 @@ export class SourceResolver {
         plugin: Plugin,
         item: MusicItem,
         quality: QualityKey,
-        deadline: number,
+        attempt: Attempt,
     ): Promise<Candidate | null> {
         if (
             !plugin.supportedMethods.has('search') ||
@@ -560,7 +612,7 @@ export class SourceResolver {
         if (!query) {
             return null;
         }
-        const remaining = deadline - Date.now();
+        const remaining = attempt.deadline - Date.now();
         if (remaining <= 0) {
             return null;
         }
@@ -571,21 +623,23 @@ export class SourceResolver {
                 Math.min(SEARCH_TIMEOUT_MS, remaining),
             );
             candidates = (result?.data ?? []).slice(0, SIMILAR_CANDIDATES);
-        } catch {
+        } catch (cause) {
+            reportFailure('search', cause);
+            attempt.failure = { cause };
             return null;
         }
         const match = pickSimilarMusic(item, candidates);
         if (!match) {
             return null;
         }
-        return this.#tryPluginSource(plugin, match, quality, deadline);
+        return this.#tryPluginSource(plugin, match, quality, attempt);
     }
 
     /** 相似歌兜底：遍历启用的其它插件，第一个能解析出源的胜出 */
     async #trySimilar(
         item: MusicItem,
         quality: QualityKey,
-        deadline: number,
+        attempt: Attempt,
     ): Promise<Candidate | null> {
         const others = this.#plugins
             .getAll()
@@ -597,14 +651,14 @@ export class SourceResolver {
                     p.supportedMethods.has('getMediaSource'),
             );
         for (const plugin of others) {
-            if (Date.now() >= deadline) {
+            if (Date.now() >= attempt.deadline) {
                 return null;
             }
             const r = await this.#resolveForeign(
                 plugin,
                 item,
                 quality,
-                deadline,
+                attempt,
             );
             if (r) {
                 return r;
